@@ -123,7 +123,8 @@ export class DrawAngledRectangleMode implements DraftCapableMode {
 
     // The third point only sets the width, so it is never snapped.
     this.context.render.renderPreview(
-      this.buildPreviewCoordinates([event.lngLat.lng, event.lngLat.lat])
+      this.buildPreviewCoordinates([event.lngLat.lng, event.lngLat.lat]),
+      { fill: true }
     );
   }
 

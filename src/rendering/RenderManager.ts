@@ -131,30 +131,35 @@ export class RenderManager {
   }
 
   /**
-   * Render the preview line of an in-progress draft.
+   * Render the preview of an in-progress draft: its line, and with
+   * `fill` the polygon it encloses.
    * @param coordinates - The preview coordinates.
+   * @param options - `fill`: also write the area as a Polygon when the
+   *   coordinates have at least four positions and the last equals the first.
    */
-  renderPreview(coordinates: Position[]): void {
+  renderPreview(coordinates: Position[], options: { fill?: boolean } = {}): void {
     if (coordinates.length < 2) {
       this.clearPreview();
       return;
     }
 
     const geojsonCoords = coordinates.map((pos) => [pos[0], pos[1]] as [number, number]);
+    const features: GeoJSON.Feature[] = [
+      {
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'LineString', coordinates: geojsonCoords },
+      },
+    ];
+    if (options.fill && isClosedRing(geojsonCoords)) {
+      features.push({
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'Polygon', coordinates: [geojsonCoords] },
+      });
+    }
 
-    const previewGeoJSON: GeoJSON.FeatureCollection = {
-      type: 'FeatureCollection',
-      features: [
-        {
-          type: 'Feature',
-          properties: {},
-          geometry: {
-            type: 'LineString',
-            coordinates: geojsonCoords,
-          },
-        },
-      ],
-    };
+    const previewGeoJSON: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features };
 
     this.sourceManager.updatePreview(previewGeoJSON);
   }
@@ -376,4 +381,11 @@ export class RenderManager {
     }
     this.addedLayerIds = [];
   }
+}
+
+function isClosedRing(coords: [number, number][]): boolean {
+  if (coords.length < 4) return false;
+  const first = coords[0];
+  const last = coords[coords.length - 1];
+  return first[0] === last[0] && first[1] === last[1];
 }

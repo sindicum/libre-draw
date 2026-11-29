@@ -141,7 +141,7 @@ In draw-polygon mode, you create new polygons by clicking on the map.
 
 - Each placed vertex is marked with a dot, so every click or tap has feedback of its own
 - A preview line follows the cursor while drawing (mouse only — touch has no hover)
-- A semi-transparent polygon preview shows the current shape
+- Once two vertices and the cursor (or three vertices) enclose an area, the preview is filled in the color and opacity of a drawn polygon (layer `libre-draw-preview-fill`)
 - Closing is position-based, not timing-based: clicking or tapping on the first vertex or on the last placed vertex closes the polygon. A double-click at a new spot places one vertex and lands on it, so it closes too. There is no double-tap timing window to miss
 - The finish radius follows the snap threshold (default 10px) and is widened by 12px for touch. Hovering near the first or last vertex shows the snap indicator on it
 - Clicking or tapping the first or last vertex with fewer than 3 vertices placed does nothing (no duplicate vertex)
@@ -165,13 +165,13 @@ In draw-rectangle mode, you create a rectangular polygon from two opposite corne
 
 ### Mouse Interaction
 
-| Action     | Effect                                                           |
-| ---------- | ---------------------------------------------------------------- |
-| Click      | Place the first corner                                           |
-| Move       | Preview the rectangle spanned by the first corner and the cursor |
-| Click      | Place the opposite corner and create the polygon                 |
-| Drag       | Pan the map — never places a corner                              |
-| Escape key | Discard the first corner                                         |
+| Action     | Effect                                                                    |
+| ---------- | ------------------------------------------------------------------------- |
+| Click      | Place the first corner                                                    |
+| Move       | Preview the rectangle spanned by the first corner and the cursor (filled) |
+| Click      | Place the opposite corner and create the polygon                          |
+| Drag       | Pan the map — never places a corner                                       |
+| Escape key | Discard the first corner                                                  |
 
 ### Touch Interaction
 
@@ -211,15 +211,15 @@ In draw-angled-rectangle mode, you create a rectangle at any angle from three po
 
 ### Mouse Interaction
 
-| Action     | Effect                                                                     |
-| ---------- | -------------------------------------------------------------------------- |
-| Click      | Place the first point of the base edge                                     |
-| Move       | Preview the base edge to the cursor                                        |
-| Click      | Place the second point of the base edge                                    |
-| Move       | Preview the rectangle; its width follows the cursor's distance to the edge |
-| Click      | Create the polygon                                                         |
-| Drag       | Pan the map — never places a point                                         |
-| Escape key | Discard the whole draft                                                    |
+| Action     | Effect                                                                              |
+| ---------- | ----------------------------------------------------------------------------------- |
+| Click      | Place the first point of the base edge                                              |
+| Move       | Preview the base edge to the cursor                                                 |
+| Click      | Place the second point of the base edge                                             |
+| Move       | Preview the rectangle (filled); its width follows the cursor's distance to the edge |
+| Click      | Create the polygon                                                                  |
+| Drag       | Pan the map — never places a point                                                  |
+| Escape key | Discard the whole draft                                                             |
 
 ### Touch Interaction
 

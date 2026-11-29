@@ -176,13 +176,16 @@ describe('DrawRectangleMode', () => {
 
     mode.onPointerMove(createPointerEvent(10, 20));
 
-    expect(context.render.renderPreview).toHaveBeenCalledWith([
-      [0, 0],
-      [10, 0],
-      [10, 20],
-      [0, 20],
-      [0, 0],
-    ]);
+    expect(context.render.renderPreview).toHaveBeenCalledWith(
+      [
+        [0, 0],
+        [10, 0],
+        [10, 20],
+        [0, 20],
+        [0, 0],
+      ],
+      { fill: true }
+    );
   });
 
   it('should keep the preview tracking the cursor along a degenerate span', () => {
@@ -192,11 +195,14 @@ describe('DrawRectangleMode', () => {
     mode.onPointerMove(createPointerEvent(10, 0));
 
     // Collapsed ring: still rendered so the user sees the cursor is tracked.
-    expect(context.render.renderPreview).toHaveBeenCalledWith([
-      [0, 0],
-      [10, 0],
-      [0, 0],
-    ]);
+    expect(context.render.renderPreview).toHaveBeenCalledWith(
+      [
+        [0, 0],
+        [10, 0],
+        [0, 0],
+      ],
+      { fill: true }
+    );
   });
 
   it('should create an axis-aligned polygon on the second corner click', () => {

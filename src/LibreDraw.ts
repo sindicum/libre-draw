@@ -366,7 +366,7 @@ export class LibreDraw {
       },
       render: {
         renderFeatures: () => this.renderAllFeatures(),
-        renderPreview: (coords) => this.renderManager.renderPreview(coords),
+        renderPreview: (coords, options) => this.renderManager.renderPreview(coords, options),
         clearPreview: () => this.renderManager.clearPreview(),
         renderEdgeHighlight: (coords) => this.renderManager.renderEdgeHighlight(coords),
         clearEdgeHighlight: () => this.renderManager.clearEdgeHighlight(),
