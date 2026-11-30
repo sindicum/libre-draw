@@ -9,7 +9,8 @@ import { BRAND_COLOR } from '../types/brand';
  * - `FEATURES`: the features. Each carries its own properties, plus
  *   `libre-draw:selected` (`true` while selected) and `libre-draw:id`.
  *   The feature-state `hover` is `true` on the feature a click would pick.
- * - `PREVIEW`: the line of a draft being drawn
+ * - `PREVIEW`: the draft being drawn: its line, and while a polygon or
+ *   rectangle draft encloses an area, that area as a Polygon
  * - `EDGE_HIGHLIGHT`: the edge picked in setback mode
  * - `EDIT_VERTICES`: the handles of the selected feature. `libre-draw:handle`
  *   is `'vertex'` or `'midpoint'`; `libre-draw:highlighted` is `true` on the
@@ -110,9 +111,20 @@ export const DEFAULT_LAYERS: readonly LibreDrawLayer[] = deepFreeze<LibreDrawLay
     },
   },
   {
+    id: 'libre-draw-preview-fill',
+    type: 'fill',
+    source: SOURCE_IDS.PREVIEW,
+    filter: ['==', ['geometry-type'], 'Polygon'],
+    paint: {
+      'fill-color': BRAND_COLOR,
+      'fill-opacity': 0.2,
+    },
+  },
+  {
     id: 'libre-draw-preview',
     type: 'line',
     source: SOURCE_IDS.PREVIEW,
+    filter: ['==', ['geometry-type'], 'LineString'],
     paint: {
       'line-color': BRAND_COLOR,
       'line-width': 2,

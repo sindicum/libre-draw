@@ -276,7 +276,8 @@ describe('DrawAngledRectangleMode', () => {
       click(mode, 10, 0);
       mode.onPointerMove(createPointerEvent(5, 4));
       expect(context.render.renderPreview).toHaveBeenLastCalledWith(
-        buildAngledRectangleRing([0, 0], [10, 0], [5, 4])
+        buildAngledRectangleRing([0, 0], [10, 0], [5, 4]),
+        { fill: true }
       );
     });
 
@@ -284,10 +285,14 @@ describe('DrawAngledRectangleMode', () => {
       click(mode, 0, 0);
       click(mode, 10, 0);
       mode.onPointerMove(createPointerEvent(4, 0));
-      expect(context.render.renderPreview).toHaveBeenLastCalledWith([
-        [0, 0],
-        [10, 0],
-      ]);
+      // An open line: the fill is asked for but nothing is enclosed.
+      expect(context.render.renderPreview).toHaveBeenLastCalledWith(
+        [
+          [0, 0],
+          [10, 0],
+        ],
+        { fill: true }
+      );
     });
 
     it('should not preview on touch moves (no hover)', () => {

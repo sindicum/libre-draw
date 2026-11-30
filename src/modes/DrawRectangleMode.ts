@@ -142,11 +142,14 @@ export class DrawRectangleMode implements DraftCapableMode {
     const snapTarget = this.findSnap(event.lngLat);
     if (snapTarget) {
       this.context.render.renderSnapIndicator(snapTarget.position);
-      this.context.render.renderPreview(this.buildPreviewCoordinates(snapTarget.position));
+      this.context.render.renderPreview(this.buildPreviewCoordinates(snapTarget.position), {
+        fill: true,
+      });
     } else {
       this.context.render.clearSnapIndicator();
       this.context.render.renderPreview(
-        this.buildPreviewCoordinates([event.lngLat.lng, event.lngLat.lat])
+        this.buildPreviewCoordinates([event.lngLat.lng, event.lngLat.lat]),
+        { fill: true }
       );
     }
   }

@@ -1,7 +1,7 @@
 import * as maplibregl from 'maplibre-gl';
 import type { StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { LibreDraw } from '../../src';
+import { DEFAULT_LAYERS, LibreDraw } from '../../src';
 
 // `?e2e` turns this page into the Playwright fixture: no tile requests, so
 // the run does not depend on the network, plus a minimal frame-time probe.
@@ -88,6 +88,7 @@ draw.on('selectionchange', (e) => {
 const win = window as unknown as Record<string, unknown>;
 win.draw = draw;
 win.map = map;
+win.DEFAULT_LAYERS = DEFAULT_LAYERS;
 
 if (isE2E) {
   // Frame-time probe: the gap between consecutive render events while the

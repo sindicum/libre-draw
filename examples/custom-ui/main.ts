@@ -78,7 +78,7 @@ $('input-method').addEventListener('click', () => {
 });
 
 // The look is a list of MapLibre layers: swap the default fill for one in
-// the picked color, keeping the selected color.
+// the picked color, keeping the selected color, and fill drafts in it too.
 $<HTMLInputElement>('fill-color').addEventListener('input', (event) => {
   const color = (event.target as HTMLInputElement).value;
   draw.setLayers(
@@ -96,7 +96,9 @@ $<HTMLInputElement>('fill-color').addEventListener('input', (event) => {
               ],
             },
           }
-        : layer
+        : layer.id === 'libre-draw-preview-fill' && layer.type === 'fill'
+          ? { ...layer, paint: { ...layer.paint, 'fill-color': color } }
+          : layer
     )
   );
 });

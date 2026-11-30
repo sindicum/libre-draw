@@ -47,6 +47,39 @@ test('draw-polygon: tapping the first vertex finishes the polygon', async ({ pag
   expect(await page.evaluate(() => Array.isArray(window.__frameTimes))).toBe(true);
 });
 
+test('draw-polygon: the draft is filled while it is drawn, unless the fill layer is left out', async ({
+  page,
+  hasTouch,
+}) => {
+  const pointer = new Pointer(page, hasTouch);
+  await recordEvents(page, ['draftchange']);
+  await setMode(page, 'draw-polygon');
+
+  await pointer.tap(100, 100);
+  await pointer.tap(220, 100);
+  await pointer.tap(160, 220);
+  await expect.poll(() => lastDraftVertexCount(page)).toBe(3);
+
+  const filledAt = (p: [number, number]) =>
+    page.evaluate(
+      (p) =>
+        (window as unknown as E2EWindow).map.queryRenderedFeatures(p, {
+          layers: ['libre-draw-preview-fill'],
+        }).length,
+      p
+    );
+  // Inside the triangle, and outside it.
+  await expect.poll(() => filledAt([160, 140])).toBeGreaterThan(0);
+  expect(await filledAt([40, 260])).toBe(0);
+
+  await page.evaluate(() => {
+    const w = window as unknown as E2EWindow;
+    w.draw.setLayers(w.DEFAULT_LAYERS.filter((layer) => layer.id !== 'libre-draw-preview-fill'));
+  });
+  await expect.poll(() => filledAt([160, 140])).toBe(0);
+  expect(await featureCount(page)).toBe(0);
+});
+
 test('draw-polygon: a long press removes the last vertex', async ({ page, hasTouch }) => {
   test.skip(!hasTouch, 'long press is a touch gesture');
   const pointer = new Pointer(page, hasTouch);

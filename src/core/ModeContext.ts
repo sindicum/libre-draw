@@ -28,7 +28,7 @@ export interface ModeContext {
   };
   render: {
     renderFeatures(): void;
-    renderPreview(coordinates: Position[]): void;
+    renderPreview(coordinates: Position[], options?: { fill?: boolean }): void;
     clearPreview(): void;
     renderEdgeHighlight(coordinates: Position[]): void;
     clearEdgeHighlight(): void;

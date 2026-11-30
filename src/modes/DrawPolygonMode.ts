@@ -138,7 +138,9 @@ export class DrawPolygonMode implements DraftCapableMode {
     const draftTarget = this.findDraftTarget(event);
     if (draftTarget) {
       this.context.render.renderSnapIndicator(draftTarget.position);
-      this.context.render.renderPreview(this.buildPreviewCoordinates(draftTarget.position));
+      this.context.render.renderPreview(this.buildPreviewCoordinates(draftTarget.position), {
+        fill: true,
+      });
       return;
     }
 
@@ -148,7 +150,7 @@ export class DrawPolygonMode implements DraftCapableMode {
       this.context.render.renderSnapIndicator(snapTarget.position);
       const snappedPos: Position = snapTarget.position;
       const previewCoords = this.buildPreviewCoordinates(snappedPos);
-      this.context.render.renderPreview(previewCoords);
+      this.context.render.renderPreview(previewCoords, { fill: true });
     } else {
       this.context.render.clearSnapIndicator();
       this.updatePreview(event);
@@ -246,7 +248,7 @@ export class DrawPolygonMode implements DraftCapableMode {
     if (this.vertices.length === 0) {
       this.context.render.clearPreview();
     } else {
-      this.context.render.renderPreview(this.buildPreviewCoordinates());
+      this.context.render.renderPreview(this.buildPreviewCoordinates(), { fill: true });
     }
     this.renderDraftVertices();
     this.emitDraftChange();
@@ -283,7 +285,7 @@ export class DrawPolygonMode implements DraftCapableMode {
 
     this.vertices.push(newVertex);
     const previewCoords = this.buildPreviewCoordinates(newVertex);
-    this.context.render.renderPreview(previewCoords);
+    this.context.render.renderPreview(previewCoords, { fill: true });
     this.renderDraftVertices();
     this.emitDraftChange();
   }
@@ -318,7 +320,7 @@ export class DrawPolygonMode implements DraftCapableMode {
   private updatePreview(event: NormalizedInputEvent): void {
     const cursorPos: Position = [event.lngLat.lng, event.lngLat.lat];
     const previewCoords = this.buildPreviewCoordinates(cursorPos);
-    this.context.render.renderPreview(previewCoords);
+    this.context.render.renderPreview(previewCoords, { fill: true });
   }
 
   /**

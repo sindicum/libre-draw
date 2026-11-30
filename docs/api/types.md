@@ -714,14 +714,14 @@ const SOURCE_IDS: {
 };
 ```
 
-| Source            | Contents                                            | Properties and state                                                                                                                                                                              |
-| ----------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `FEATURES`        | Every feature (Point, LineString, Polygon)          | The feature's own properties under their own names, plus `libre-draw:selected` (`true` while selected) and `libre-draw:id`. The feature-state `hover` is `true` on the feature a click would pick |
-| `PREVIEW`         | The line of the draft being drawn                   | —                                                                                                                                                                                                 |
-| `EDGE_HIGHLIGHT`  | The edge picked in `setback` mode                   | —                                                                                                                                                                                                 |
-| `EDIT_VERTICES`   | Vertex and midpoint handles of the selected feature | `libre-draw:handle` (`'vertex'` or `'midpoint'`), `libre-draw:highlighted` (`true` on the handle under the pointer)                                                                               |
-| `SNAP_INDICATOR`  | The point a vertex would snap to                    | —                                                                                                                                                                                                 |
-| `ROTATION_CENTER` | The pivot of `rotate` mode                          | —                                                                                                                                                                                                 |
+| Source            | Contents                                                                                                    | Properties and state                                                                                                                                                                              |
+| ----------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FEATURES`        | Every feature (Point, LineString, Polygon)                                                                  | The feature's own properties under their own names, plus `libre-draw:selected` (`true` while selected) and `libre-draw:id`. The feature-state `hover` is `true` on the feature a click would pick |
+| `PREVIEW`         | The draft being drawn: its line, plus its area as a Polygon while a polygon or rectangle draft encloses one | —                                                                                                                                                                                                 |
+| `EDGE_HIGHLIGHT`  | The edge picked in `setback` mode                                                                           | —                                                                                                                                                                                                 |
+| `EDIT_VERTICES`   | Vertex and midpoint handles of the selected feature                                                         | `libre-draw:handle` (`'vertex'` or `'midpoint'`), `libre-draw:highlighted` (`true` on the handle under the pointer)                                                                               |
+| `SNAP_INDICATOR`  | The point a vertex would snap to                                                                            | —                                                                                                                                                                                                 |
+| `ROTATION_CENTER` | The pivot of `rotate` mode                                                                                  | —                                                                                                                                                                                                 |
 
 Property names starting with `libre-draw:` are reserved for LibreDraw: `libre-draw:id` and `libre-draw:selected` replace feature properties of the same name in the rendered data (the stored feature keeps them). `hover` is a feature-state, so read it with `['feature-state', 'hover']`; MapLibre does not allow feature-state in a `filter`. Hover follows the mouse only (touch has no hover) and is set in the modes that pick a feature by clicking: `select`, `rotate`, `union`, and `split` / `setback` / `cut` / `reshape` while picking the target.
 
@@ -733,18 +733,19 @@ const DEFAULT_LAYERS: readonly LibreDrawLayer[];
 
 The layers used when the `layers` option is omitted, bottom to top:
 
-| Layer id                     | Type     | Source            | Draws                                                    |
-| ---------------------------- | -------- | ----------------- | -------------------------------------------------------- |
-| `libre-draw-fill`            | `fill`   | `FEATURES`        | Polygon fill; brighter while selected                    |
-| `libre-draw-outline`         | `line`   | `FEATURES`        | Polygon outline                                          |
-| `libre-draw-line`            | `line`   | `FEATURES`        | LineStrings; thicker while selected                      |
-| `libre-draw-point`           | `circle` | `FEATURES`        | Points; larger while selected, highlighted while hovered |
-| `libre-draw-preview`         | `line`   | `PREVIEW`         | Dashed draft line                                        |
-| `libre-draw-edge-highlight`  | `line`   | `EDGE_HIGHLIGHT`  | The picked setback edge                                  |
-| `libre-draw-edit-midpoints`  | `circle` | `EDIT_VERTICES`   | Midpoint handles                                         |
-| `libre-draw-snap-indicator`  | `circle` | `SNAP_INDICATOR`  | Snap target                                              |
-| `libre-draw-rotation-center` | `symbol` | `ROTATION_CENTER` | Crosshair at the rotation pivot                          |
-| `libre-draw-edit-vertices`   | `circle` | `EDIT_VERTICES`   | Vertex handles                                           |
+| Layer id                     | Type     | Source            | Draws                                                                             |
+| ---------------------------- | -------- | ----------------- | --------------------------------------------------------------------------------- |
+| `libre-draw-fill`            | `fill`   | `FEATURES`        | Polygon fill; brighter while selected                                             |
+| `libre-draw-outline`         | `line`   | `FEATURES`        | Polygon outline                                                                   |
+| `libre-draw-line`            | `line`   | `FEATURES`        | LineStrings; thicker while selected                                               |
+| `libre-draw-point`           | `circle` | `FEATURES`        | Points; larger while selected, highlighted while hovered                          |
+| `libre-draw-preview-fill`    | `fill`   | `PREVIEW`         | Area of a polygon or rectangle draft, in the color and opacity of a drawn polygon |
+| `libre-draw-preview`         | `line`   | `PREVIEW`         | Dashed draft line                                                                 |
+| `libre-draw-edge-highlight`  | `line`   | `EDGE_HIGHLIGHT`  | The picked setback edge                                                           |
+| `libre-draw-edit-midpoints`  | `circle` | `EDIT_VERTICES`   | Midpoint handles                                                                  |
+| `libre-draw-snap-indicator`  | `circle` | `SNAP_INDICATOR`  | Snap target                                                                       |
+| `libre-draw-rotation-center` | `symbol` | `ROTATION_CENTER` | Crosshair at the rotation pivot                                                   |
+| `libre-draw-edit-vertices`   | `circle` | `EDIT_VERTICES`   | Vertex handles                                                                    |
 
 The array and every definition in it are frozen: copy a definition to change it.
 
@@ -770,6 +771,12 @@ const draw = new LibreDraw(map, {
       : layer
   ),
 });
+```
+
+To draw drafts without the fill, leave its layer out; to change its color, copy it with a new `paint`:
+
+```ts
+draw.setLayers(DEFAULT_LAYERS.filter((layer) => layer.id !== 'libre-draw-preview-fill'));
 ```
 
 The rotation center layer uses the map image `'libre-draw-rotation-center-crosshair'`, which LibreDraw adds to every style it draws on; a replacement layer may use it too.

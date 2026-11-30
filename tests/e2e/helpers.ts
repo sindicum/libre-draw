@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import type { LibreDraw, LibreDrawEventMap, ModeName } from '../../src';
+import type { LibreDraw, LibreDrawEventMap, LibreDrawLayer, ModeName } from '../../src';
 
 type Point = [number, number];
 
@@ -9,7 +9,12 @@ export type E2EEventName = keyof LibreDrawEventMap;
 /** What `examples/basic/main.ts` exposes on `window`, plus the event log the tests attach. */
 export interface E2EWindow {
   draw: LibreDraw;
-  map: { loaded(): boolean; unproject(p: Point): { lng: number; lat: number } };
+  DEFAULT_LAYERS: readonly LibreDrawLayer[];
+  map: {
+    loaded(): boolean;
+    unproject(p: Point): { lng: number; lat: number };
+    queryRenderedFeatures(p: Point, options: { layers: string[] }): unknown[];
+  };
   __e2e: Record<string, unknown[]>;
 }
 

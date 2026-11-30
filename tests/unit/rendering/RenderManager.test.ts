@@ -299,6 +299,53 @@ describe('RenderManager', () => {
     });
   });
 
+  describe('preview', () => {
+    const ring: [number, number][] = [
+      [0, 0],
+      [10, 0],
+      [10, 10],
+      [0, 0],
+    ];
+    const types = () => map.sourceData(SOURCE_IDS.PREVIEW)?.features.map((f) => f.geometry.type);
+
+    it('writes the line and a filled polygon for a closed ring drawn with fill', () => {
+      manager.renderPreview(ring, { fill: true });
+      expect(types()).toEqual(['LineString', 'Polygon']);
+      const polygon = map.sourceData(SOURCE_IDS.PREVIEW)?.features[1].geometry;
+      expect(polygon).toEqual({ type: 'Polygon', coordinates: [ring] });
+    });
+
+    it('writes only the line without fill, or when the ring is open or too short to enclose an area', () => {
+      manager.renderPreview(ring);
+      expect(types()).toEqual(['LineString']);
+
+      manager.renderPreview(ring.slice(0, 3), { fill: true });
+      expect(types()).toEqual(['LineString']);
+
+      // Four positions whose last is not the first.
+      manager.renderPreview(
+        [
+          [0, 0],
+          [10, 0],
+          [10, 10],
+          [0, 10],
+        ],
+        { fill: true }
+      );
+      expect(types()).toEqual(['LineString']);
+
+      manager.renderPreview(
+        [
+          [0, 0],
+          [10, 0],
+          [0, 0],
+        ],
+        { fill: true }
+      );
+      expect(types()).toEqual(['LineString']);
+    });
+  });
+
   describe('rotation center', () => {
     it('registers the crosshair image on initialize and removes it on destroy', () => {
       expect(map.hasImage(ROTATION_CENTER_IMAGE_ID)).toBe(true);
