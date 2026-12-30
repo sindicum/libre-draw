@@ -7,7 +7,7 @@ import * as maplibregl from 'maplibre-gl';
 import type { StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { DEFAULT_LAYERS, LibreDraw } from '../../src';
-import type { ModeName } from '../../src';
+import type { ModeName, SetbackOperation } from '../../src';
 import { deriveUiState, parseSetbackDistance } from './state';
 
 const osmStyle: StyleSpecification = {
@@ -128,6 +128,13 @@ setbackDistance.addEventListener('input', () => {
   if (meters !== null) draw.setSetbackDistance(meters);
 });
 
+const setbackOperation = $<HTMLSelectElement>('setback-operation');
+setbackOperation.value = draw.getSetbackOperation();
+// Enter in the mode follows this choice too.
+setbackOperation.addEventListener('change', () => {
+  draw.setSetbackOperation(setbackOperation.value as SetbackOperation);
+});
+
 // Like the toolbar's execute button: apply the distance to the edge the
 // person picked on the map (polygon, then edge). The field is re-read here:
 // an empty or invalid field must not execute with the previously accepted
@@ -144,8 +151,12 @@ $('setback-execute').addEventListener('click', () => {
     log('setback: enter a distance greater than zero');
     return;
   }
-  const result = draw.setback(id, edge, meters);
-  if (!result.ok) log(`setback failed: ${result.reason}`);
+  const operation = draw.getSetbackOperation();
+  const result =
+    operation === 'split'
+      ? draw.split(id, { edge, distance: meters })
+      : draw.setback(id, edge, meters);
+  if (!result.ok) log(`${operation} failed: ${result.reason}`);
 });
 
 // `rotate()` commits at once; the toolbar's live preview of the angle has no

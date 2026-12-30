@@ -16,6 +16,8 @@ import type {
   OperationResult,
   UpdateFeaturePatch,
   EdgeRef,
+  EdgeSplit,
+  SetbackOperation,
   Position,
 } from './types';
 import type { Action, CoordinateRounder } from './types/features';
@@ -992,21 +994,27 @@ export class LibreDraw {
   }
 
   /**
-   * Split a Polygon or LineString along the line through two points.
+   * Split a Polygon or LineString along the line through two points, or a
+   * Polygon at a distance from one of its edges.
    *
    * Same computation as the [`split` mode]: a Polygon is cut where the
    * extended line crosses its outer ring exactly twice, a LineString at its
-   * first crossing. The two parts get fresh ids and a copy of the original's
+   * first crossing. With `{ edge, distance }` a Polygon is cut along the line
+   * {@link setback} uses, and the part along the edge comes first in
+   * `created`. The two parts get fresh ids and a copy of the original's
    * properties. Recorded as one undoable step and reported with a `'split'`
    * event (`origin: 'api'`); a geometric failure also emits `'splitfailed'`
    * as the mode does. If the original is selected, the selection is dropped.
    *
    * @param id - The feature to split.
-   * @param line - Two positions `[start, end]` defining the split line.
+   * @param line - Two positions `[start, end]` defining the split line, or an
+   *   {@link EdgeSplit}: the edge and the distance inward from it in meters.
    * @returns `{ ok: true, created: [a, b], deleted: [original] }`, or
    *   `{ ok: false, reason }` with `'not-found'`, `'not-splittable'` (a
    *   Point), or a {@link SplitFailReason} (a part that fails validation
-   *   is `'invalid-result'`). On failure the committed features
+   *   is `'invalid-result'`); with an edge, `'not-polygon'`,
+   *   `'invalid-edge'` or `'invalid-distance'` in place of
+   *   `'not-splittable'`. On failure the committed features
    *   stay as they were (a drag in progress is still cancelled).
    *
    * @throws {LibreDrawError} If this instance has been destroyed.
@@ -1018,9 +1026,11 @@ export class LibreDraw {
    *   [139.72, 35.67],
    * ]);
    * if (result.ok) console.log(result.created.map((f) => f.id)); // two new ids
+   *
+   * draw.split('def-456', { edge: { index: 2 }, distance: 10 }); // 10 m from edge 2
    * ```
    */
-  split(id: string, line: [Position, Position]): OperationResult {
+  split(id: string, line: [Position, Position] | EdgeSplit): OperationResult {
     this.assertNotDestroyed();
     const result = this.asEdit(() => splitOperation(this.modeContext, id, line));
     if (result.ok) this.syncAfterExternalChange();
@@ -1543,6 +1553,53 @@ export class LibreDraw {
   }
 
   /**
+   * Choose what the setback mode does at the line it previews.
+   *
+   * - `'setback'` (default): discards the band along the edge, as
+   *   {@link setback} does.
+   * - `'split'`: keeps both parts, as {@link split} does with an edge and a
+   *   distance, and emits `'split'` instead of `'setback'`.
+   *
+   * This is the choice in the toolbar's setback popup, so it also works with
+   * `toolbar: false`; with the toolbar, the popup shows the new choice.
+   *
+   * @param operation - `'setback'` or `'split'`.
+   *
+   * @throws {LibreDrawError} If this instance has been destroyed.
+   * @throws {LibreDrawError} If `operation` is neither value. The current
+   *   one stays.
+   *
+   * @example
+   * ```ts
+   * draw.setSetbackOperation('split');
+   * draw.setMode('setback'); // Enter splits at the previewed line
+   * ```
+   */
+  setSetbackOperation(operation: SetbackOperation): void {
+    this.assertNotDestroyed();
+    if (operation !== 'setback' && operation !== 'split') {
+      throw new LibreDrawError(
+        `Unsupported setback operation: ${String(operation)}. Use 'setback' or 'split'.`
+      );
+    }
+    this.setbackMode.operation = operation;
+    this.toolbar?.setSetbackOperation(operation);
+  }
+
+  /**
+   * Get what the setback mode does at the line it previews.
+   *
+   * @returns `'setback'` until changed by {@link setSetbackOperation} or the
+   *   toolbar's setback popup.
+   *
+   * @throws {LibreDrawError} If this instance has been destroyed.
+   */
+  getSetbackOperation(): SetbackOperation {
+    this.assertNotDestroyed();
+    return this.setbackMode.operation;
+  }
+
+  /**
    * Get the edge the person picked in the setback mode.
    *
    * In `'setback'` mode the person clicks a polygon, then an edge, and the
@@ -1981,6 +2038,9 @@ export class LibreDraw {
         onSetbackDistanceChange: (distance) => {
           this.setbackDistance = distance;
           this.setbackMode.onDistanceChange(distance);
+        },
+        onSetbackOperationChange: (operation) => {
+          this.setbackMode.operation = operation;
         },
         onCutClick: () => {
           const current = this.modeManager.getMode();

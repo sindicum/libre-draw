@@ -170,7 +170,7 @@ draw.on('delete', (e) => {
 
 ## `split`
 
-Emitted when a polygon or line is successfully split into two, in `split` mode or through [`split()`](/api/libre-draw#split-id-line) (`origin` tells which). Undoing a split emits a [`delete`](#delete) for each half and a [`create`](#create) for the original; redoing it emits a `delete` for the original followed by `split` again.
+Emitted when a polygon or line is successfully split into two, in `split` mode, in `setback` mode with the [`split` operation](/api/libre-draw#setsetbackoperation-operation), or through [`split()`](/api/libre-draw#split-id-line) (`origin` tells `'user'` from `'api'`). When split at a distance from an edge, `features` holds the part along the edge first. Undoing a split emits a [`delete`](#delete) for each half and a [`create`](#create) for the original; redoing it emits a `delete` for the original followed by `split` again.
 
 ### Payload: `SplitEvent`
 
@@ -204,7 +204,7 @@ draw.on('split', (e) => {
 
 ## `splitfailed`
 
-Emitted when a split fails for a geometric reason, in `split` mode or through [`split()`](/api/libre-draw#split-id-line). Argument errors of the API (`'not-found'`, `'not-splittable'`) are only returned, not emitted. `'invalid-result'` means a part failed validation, which only happens by rounding at the coordinate limits.
+Emitted when a split fails for a geometric reason, in `split` mode, in `setback` mode with the [`split` operation](/api/libre-draw#setsetbackoperation-operation), or through [`split()`](/api/libre-draw#split-id-line). Argument errors of the API (`'not-found'`, `'not-splittable'`, `'not-polygon'`, `'invalid-edge'`, `'invalid-distance'`) are only returned, not emitted. `'invalid-result'` means a part failed validation, which only happens by rounding (at the coordinate limits, or for a part thinner than the coordinate precision), or that the edge to split from is too short.
 
 ### Payload: `SplitFailedEvent`
 

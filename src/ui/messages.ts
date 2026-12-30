@@ -24,6 +24,9 @@ export const MESSAGES_EN: Messages = {
   setbackDistanceInput: 'Setback distance in meters',
   setbackExecute: 'Apply',
   setbackExecuteLabel: 'Execute setback',
+  setbackOperationInput: 'What to do with the band along the edge',
+  setbackOperationSetback: 'Cut off',
+  setbackOperationSplit: 'Split',
 
   rotateAngleInput: 'Rotation angle in degrees',
   rotateExecute: 'Apply',
@@ -61,6 +64,9 @@ export const MESSAGES_JA: Messages = {
   setbackDistanceInput: 'セットバック距離（m）',
   setbackExecute: '実行',
   setbackExecuteLabel: 'セットバックを実行',
+  setbackOperationInput: '辺側の部分の扱い',
+  setbackOperationSetback: '切り落とし',
+  setbackOperationSplit: '分割',
 
   rotateAngleInput: '回転角度（度）',
   rotateExecute: '実行',

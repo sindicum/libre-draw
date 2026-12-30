@@ -244,7 +244,7 @@ Get whether topological editing is on.
 
 ## Setback Mode State
 
-What the [`setback` mode](/guide/modes#setback-mode) previews when the person picks an edge on the map: the distance, which is the value behind the toolbar's distance field and so exists with `toolbar: false` too, and the picked edge. A UI of your own applies them with [`setback(id, edge, distanceMeters)`](#setback-id-edge-distancemeters), as the toolbar's execute button does; that method takes its own arguments and does not read them by itself.
+What the [`setback` mode](/guide/modes#setback-mode) previews when the person picks an edge on the map: the distance, which is the value behind the toolbar's distance field and so exists with `toolbar: false` too, and the picked edge. A UI of your own applies them with [`setback(id, edge, distanceMeters)`](#setback-id-edge-distancemeters), as the toolbar's execute button does; that method takes its own arguments and does not read them by itself. The mode can also split the polygon at the previewed line instead of discarding the band along the edge: see [`setSetbackOperation()`](#setsetbackoperation-operation).
 
 ### `setSetbackDistance(meters)`
 
@@ -277,6 +277,42 @@ draw.setMode('setback'); // the preview and Enter use 25 m
 Get the setback mode's distance.
 
 **Returns:** `number` — Distance in meters. `10` until changed by `setSetbackDistance()` or the toolbar's distance field.
+
+**Throws:** [`LibreDrawError`](/api/types#libredrawerror) if this instance has been destroyed.
+
+---
+
+### `setSetbackOperation(operation)`
+
+Choose what the setback mode does at the line it previews.
+
+- `'setback'` (default): discards the band along the edge, as [`setback()`](#setback-id-edge-distancemeters) does.
+- `'split'`: keeps both parts, as [`split()`](#split-id-line) does with an edge and a distance. The mode then emits [`split`](/api/events#split) / [`splitfailed`](/api/events#splitfailed) instead of `setback` / `setbackfailed`.
+
+With the toolbar, the setback popup shows the new choice.
+
+**Parameters:**
+
+| Name        | Type                                              | Description              |
+| ----------- | ------------------------------------------------- | ------------------------ |
+| `operation` | [`SetbackOperation`](/api/types#setbackoperation) | `'setback'` or `'split'` |
+
+**Throws:** [`LibreDrawError`](/api/types#libredrawerror) if this instance has been destroyed, or if `operation` is neither value (the current one stays).
+
+**Example:**
+
+```ts
+draw.setSetbackOperation('split');
+draw.setMode('setback'); // Enter splits at the previewed line
+```
+
+---
+
+### `getSetbackOperation()`
+
+Get what the setback mode does at the line it previews.
+
+**Returns:** [`SetbackOperation`](/api/types#setbackoperation) — `'setback'` until changed by `setSetbackOperation()` or the toolbar's setback popup.
 
 **Throws:** [`LibreDrawError`](/api/types#libredrawerror) if this instance has been destroyed.
 
@@ -619,18 +655,20 @@ draw.undo(); // back to 90°
 
 ### `split(id, line)`
 
-Split a Polygon or LineString along the line through two points.
+Split a Polygon or LineString along the line through two points, or a Polygon at a distance from one of its edges.
 
 Same computation as the [`split` mode](/guide/modes#split): a Polygon is cut where the extended line crosses its outer ring exactly twice, a LineString at its first crossing. The two parts get fresh ids and a copy of the original's properties. Recorded as **one undoable step** and reported with a [`split`](/api/events#split) event (`origin: 'api'`); a geometric failure also emits [`splitfailed`](/api/events#splitfailed), as the mode does. If the original is selected, the selection is dropped.
 
+With an edge, the line is the one [`setback()`](#setback-id-edge-distancemeters) uses, and `created` holds the part along the edge first, then the rest. This form is for Polygons only.
+
 **Parameters:**
 
-| Name   | Type                                              | Description                                          |
-| ------ | ------------------------------------------------- | ---------------------------------------------------- |
-| `id`   | `string`                                          | The feature to split                                 |
-| `line` | `[`[`Position`](/api/types#position)`, Position]` | Two positions `[start, end]` defining the split line |
+| Name   | Type                                                                                     | Description                                                                                                |
+| ------ | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `id`   | `string`                                                                                 | The feature to split                                                                                       |
+| `line` | `[`[`Position`](/api/types#position)`, Position]` or [`EdgeSplit`](/api/types#edgesplit) | Two positions `[start, end]` defining the split line, or an edge and the distance inward from it in meters |
 
-**Returns:** [`OperationResult`](/api/types#operationresult) — `{ ok: true, created: [a, b], deleted: [original] }`, or `{ ok: false, reason }` with `'not-found'`, `'not-splittable'` (a Point), or a [`SplitFailReason`](/api/events#payload-splitfailedevent) (a part that fails validation is `'invalid-result'`; see [`SplitOperationFailReason`](/api/types#splitoperationfailreason)). On failure the committed features stay as they were; a drag in progress is still cancelled (see [Calls during a drag](/guide/programmatic-api#calls-during-a-drag)).
+**Returns:** [`OperationResult`](/api/types#operationresult) — `{ ok: true, created: [a, b], deleted: [original] }`, or `{ ok: false, reason }` with `'not-found'`, `'not-splittable'` (a Point), with an edge `'not-polygon'`, `'invalid-edge'` or `'invalid-distance'`, or a [`SplitFailReason`](/api/events#payload-splitfailedevent) (a part that fails validation is `'invalid-result'`; see [`SplitOperationFailReason`](/api/types#splitoperationfailreason)). On failure the committed features stay as they were; a drag in progress is still cancelled (see [Calls during a drag](/guide/programmatic-api#calls-during-a-drag)).
 
 **Throws:** [`LibreDrawError`](/api/types#libredrawerror) if this instance has been destroyed.
 
@@ -646,6 +684,9 @@ if (result.ok) {
 } else {
   console.warn(result.reason); // e.g. 'invalid-intersection-count'
 }
+
+// 10 m inward from edge 2; created[0] is the part along the edge
+draw.split('def-456', { edge: { index: 2 }, distance: 10 });
 ```
 
 ---

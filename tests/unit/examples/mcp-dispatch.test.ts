@@ -57,6 +57,8 @@ describe('dispatch', () => {
     ];
     expect(dispatch(draw, 'split', { id: 'a', line })).toBe(success);
     expect(draw.split).toHaveBeenCalledWith('a', line);
+    dispatch(draw, 'split', { id: 'a', edge: { index: 2 }, distanceMeters: 10 });
+    expect(draw.split).toHaveBeenLastCalledWith('a', { edge: { index: 2 }, distance: 10 });
 
     expect(dispatch(draw, 'setback', { id: 'a', edge: { index: 2 }, distanceMeters: 10 })).toEqual({
       ok: false,

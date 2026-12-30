@@ -22,7 +22,7 @@ A point, line, and polygon drawing and editing library for [MapLibre GL JS](http
 - **Cut** — Remove an area from a polygon by drawing its outline: a hole, a notch, or separate pieces
 - **Reshape** — Redraw part of a polygon's boundary with a line that crosses it twice, adding or removing area
 - **Union** — Merge two or more touching or overlapping polygons into one: click them to select, then press Enter or the execute button
-- **Setback edge** — Offset a selected edge inward and remove the setback band
+- **Setback edge** — Offset a selected edge inward and remove the setback band, or split the polygon there
 - **Rotate** — Turn a polygon or line by dragging it or by entering a relative angle
 - **Snap** — Vertices snap to nearby existing vertices and edges during drawing and editing
 - **Undo / Redo** — Full history support for all operations
@@ -103,7 +103,7 @@ new LibreDraw(map: maplibregl.Map, options?: LibreDrawOptions)
 | `deleteFeature(id)`                 | Delete a feature by ID (undoable)                                                                                                                                                                             |
 | `updateFeature(id, patch)`          | Replace a feature's geometry and/or properties (undoable, returns `{ ok, ... }`)                                                                                                                              |
 | `rotate(id, angleDeg)`              | Rotate a polygon or line around its centroid (undoable, returns `{ ok, ... }`)                                                                                                                                |
-| `split(id, line)`                   | Split a polygon or line along the line through two points (undoable, returns `{ ok, ... }`)                                                                                                                   |
+| `split(id, line)`                   | Split a polygon or line along the line through two points, or a polygon at a distance from an edge (`{ edge, distance }`) (undoable, returns `{ ok, ... }`)                                                   |
 | `setback(id, edge, distanceMeters)` | Move one edge of a polygon inward by a distance in meters (undoable, returns `{ ok, ... }`)                                                                                                                   |
 | `union(ids)`                        | Merge two or more polygons into one (undoable, returns `{ ok, ... }`)                                                                                                                                         |
 | `cut(id, cutter)`                   | Cut the area of a ring out of a polygon (undoable, returns `{ ok, ... }`)                                                                                                                                     |
@@ -117,6 +117,8 @@ new LibreDraw(map: maplibregl.Map, options?: LibreDrawOptions)
 | `canUndo()` / `canRedo()`           | Whether there is something to undo / redo (also carried by the `historychange` event)                                                                                                                         |
 | `setSetbackDistance(meters)`        | Set the distance the setback mode previews and applies (the value behind the toolbar's field; works with `toolbar: false`)                                                                                    |
 | `getSetbackDistance()`              | Get that distance                                                                                                                                                                                             |
+| `setSetbackOperation(operation)`    | Choose whether the setback mode cuts the band off (`'setback'`) or splits the polygon (`'split'`)                                                                                                             |
+| `getSetbackOperation()`             | Get that choice                                                                                                                                                                                               |
 | `getSetbackEdge()`                  | Get the edge picked in the setback mode (`undefined` until one is picked), to pass to `setback()`                                                                                                             |
 | `setLayers(layers)`                 | Replace the MapLibre layers LibreDraw draws with (see `DEFAULT_LAYERS` and `SOURCE_IDS`)                                                                                                                      |
 | `on(event, callback)`               | Register an event listener                                                                                                                                                                                    |

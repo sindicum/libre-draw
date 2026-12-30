@@ -136,21 +136,21 @@ the agent reads the current state again with `get_features` before acting.
 
 ### Tools
 
-| Tool             | LibreDraw call                                  | Returns                            |
-| ---------------- | ----------------------------------------------- | ---------------------------------- |
-| `get_features`   | `toGeoJSON()`                                   | FeatureCollection                  |
-| `get_feature`    | `getFeatureById(id)`                            | Feature or `null`                  |
-| `add_features`   | `addFeatures(features)`                         | `AddFeatureResult[]`               |
-| `update_feature` | `updateFeature(id, { geometry, properties })`   | `OperationResult`                  |
-| `delete_feature` | `deleteFeature(id)`                             | deleted Feature or `null`          |
-| `split`          | `split(id, [start, end])`                       | `OperationResult`                  |
-| `setback`        | `setback(id, { ring?, index }, distanceMeters)` | `OperationResult`                  |
-| `rotate`         | `rotate(id, angleDeg)`                          | `OperationResult`                  |
-| `union`          | `union(ids)`                                    | `OperationResult`                  |
-| `cut`            | `cut(id, cutter)`                               | `OperationResult`                  |
-| `reshape`        | `reshape(id, line)`                             | `OperationResult`                  |
-| `select_feature` | `selectFeature(id)`                             | `{ ok: true }` or `{ ok, reason }` |
-| `undo` / `redo`  | `undo()` / `redo()`                             | `boolean`                          |
+| Tool             | LibreDraw call                                              | Returns                            |
+| ---------------- | ----------------------------------------------------------- | ---------------------------------- |
+| `get_features`   | `toGeoJSON()`                                               | FeatureCollection                  |
+| `get_feature`    | `getFeatureById(id)`                                        | Feature or `null`                  |
+| `add_features`   | `addFeatures(features)`                                     | `AddFeatureResult[]`               |
+| `update_feature` | `updateFeature(id, { geometry, properties })`               | `OperationResult`                  |
+| `delete_feature` | `deleteFeature(id)`                                         | deleted Feature or `null`          |
+| `split`          | `split(id, [start, end])` / `split(id, { edge, distance })` | `OperationResult`                  |
+| `setback`        | `setback(id, { ring?, index }, distanceMeters)`             | `OperationResult`                  |
+| `rotate`         | `rotate(id, angleDeg)`                                      | `OperationResult`                  |
+| `union`          | `union(ids)`                                                | `OperationResult`                  |
+| `cut`            | `cut(id, cutter)`                                           | `OperationResult`                  |
+| `reshape`        | `reshape(id, line)`                                         | `OperationResult`                  |
+| `select_feature` | `selectFeature(id)`                                         | `{ ok: true }` or `{ ok, reason }` |
+| `undo` / `redo`  | `undo()` / `redo()`                                         | `boolean`                          |
 
 ### Failures
 

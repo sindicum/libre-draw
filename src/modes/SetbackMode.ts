@@ -4,8 +4,9 @@ import type { Mode } from './Mode';
 import type { ModeContext } from '../core/ModeContext';
 import type { LibreDrawFeature, PolygonGeometry, Position } from '../types/features';
 import type { NormalizedInputEvent } from '../types/input';
-import type { EdgeRef } from '../types/operations';
+import type { EdgeRef, SetbackOperation } from '../types/operations';
 import { setback } from '../operations/setback';
+import { split } from '../operations/split';
 import { getVertices } from '../utils/geometry';
 import { computeEdgeOffsetLine, findNearestEdge } from '../utils/setback';
 
@@ -25,6 +26,8 @@ export class SetbackMode implements Mode {
   private isActive = false;
   private state: SetbackState = 'idle';
   private selectedEdgeIndex = -1;
+  /** Which operation runs at the previewed line; kept across activations. */
+  operation: SetbackOperation = 'setback';
 
   constructor(context: ModeContext) {
     this.context = context;
@@ -139,7 +142,7 @@ export class SetbackMode implements Mode {
   }
 
   /**
-   * Run the setback with the given distance.
+   * Run the chosen operation with the given distance.
    */
   executeFromUi(distance: number): void {
     this.executeSetback(distance);
@@ -243,7 +246,7 @@ export class SetbackMode implements Mode {
   }
 
   /**
-   * Commit the setback through the `setback` operation. On failure the
+   * Run the chosen operation at the previewed line. On failure the
    * polygon stays selected and the mode goes back to picking an edge.
    */
   private executeSetback(distanceOverride?: number): void {
@@ -258,7 +261,11 @@ export class SetbackMode implements Mode {
     const distance = distanceOverride ?? this.getSetbackDistance();
     if (distance <= 0) return;
 
-    const result = setback(this.context, feature.id, { index: this.selectedEdgeIndex }, distance);
+    const edge = { index: this.selectedEdgeIndex };
+    const result =
+      this.operation === 'split'
+        ? split(this.context, feature.id, { edge, distance })
+        : setback(this.context, feature.id, edge, distance);
     if (!result.ok) {
       this.state = 'selecting-edge';
       this.selectedEdgeIndex = -1;

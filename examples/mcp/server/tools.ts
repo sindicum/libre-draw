@@ -13,6 +13,7 @@ import type { ToolName } from '../page/dispatch';
 const geometry = z.record(z.string(), z.unknown()).describe('GeoJSON geometry object');
 const feature = z.record(z.string(), z.unknown()).describe('GeoJSON Feature object');
 const position = z.tuple([z.number(), z.number()]).describe('[longitude, latitude]');
+const edgeRef = z.object({ ring: z.number().int().optional(), index: z.number().int() });
 
 export const TOOLS = {
   get_features: {
@@ -43,15 +44,20 @@ export const TOOLS = {
   },
   split: {
     description:
-      'Split a Polygon or LineString along the line through two positions. Returns an OperationResult with created (two parts) and deleted (the original).',
-    inputSchema: z.object({ id: z.string(), line: z.tuple([position, position]) }),
+      'Split a Polygon or LineString along the line through two positions (line), or a Polygon along the line parallel to one of its edges, a distance in meters inward (edge and distanceMeters). Pass either line, or edge with distanceMeters. Returns an OperationResult with created (two parts; with edge, the part along the edge first) and deleted (the original).',
+    inputSchema: z.object({
+      id: z.string(),
+      line: z.tuple([position, position]).optional(),
+      edge: edgeRef.optional(),
+      distanceMeters: z.number().optional(),
+    }),
   },
   setback: {
     description:
       'Move one edge of a Polygon inward by a distance in meters. edge.index counts edges from vertex 0; ring is 0 (outer) or omitted. Returns an OperationResult.',
     inputSchema: z.object({
       id: z.string(),
-      edge: z.object({ ring: z.number().int().optional(), index: z.number().int() }),
+      edge: edgeRef,
       distanceMeters: z.number(),
     }),
   },

@@ -1,24 +1,12 @@
 import type { OperationContext } from './OperationContext';
 import type { EdgeRef, OperationResult } from '../types/operations';
-import type {
-  CoordinateRounder,
-  LibreDrawFeature,
-  PolygonGeometry,
-  Position,
-} from '../types/features';
+import type { SetbackFailReason } from '../types/events';
+import type { LibreDrawFeature, Position } from '../types/features';
 import { SetbackAction } from '../types/features';
 import { cloneFeature } from '../utils/featureSnapshot';
 import { getVertices } from '../utils/geometry';
-import { computeEdgeOffsetLine, extendLine } from '../utils/setback';
-import { splitPolygon } from '../utils/splitPolygon';
-import { EPSILON } from '../validation/intersection';
 import { tryValidateFeature } from '../validation/geojson';
-
-/**
- * The offset line is extended by its own length on both ends so that it
- * crosses the ring even when the edge's neighbours lean outward.
- */
-const EXTENDED_OFFSET_LINE_RATIO = 1.0;
+import { computeEdgeBand } from './edgeBand';
 
 /**
  * Move one edge of a Polygon inward by `distanceMeters` as one history
@@ -46,46 +34,27 @@ export function setback(
   edge: EdgeRef,
   distanceMeters: number
 ): OperationResult {
-  const current = context.store.getById(id);
-  if (!current) {
-    return { ok: false, reason: 'not-found' };
-  }
-  if (current.geometry.type !== 'Polygon') {
-    return { ok: false, reason: 'not-polygon' };
-  }
-  if (current.geometry.coordinates.length > 1 || (edge.ring ?? 0) !== 0) {
-    context.events.emit('setbackfailed', { reason: 'has-holes', featureId: current.id });
-    return { ok: false, reason: 'has-holes' };
+  const divided = computeEdgeBand(context, id, edge, distanceMeters);
+  if (divided.type === 'argument') return { ok: false, reason: divided.reason };
+  if (divided.type === 'geometry') {
+    // The line is internal here, so why it failed to divide the polygon is not told apart.
+    return fail(context, id, divided.reason === 'has-holes' ? 'has-holes' : 'invalid-result');
   }
 
-  const vertices = getVertices(current);
-  const edgeIndex = edge.index;
-  if (!Number.isInteger(edgeIndex) || edgeIndex < 0 || edgeIndex >= vertices.length) {
-    return { ok: false, reason: 'invalid-edge' };
+  const current = divided.original;
+  const validated = tryValidateFeature(divided.rest, context.round);
+  if (!validated.valid || sameOutline(validated.feature, current)) {
+    return fail(context, id, 'invalid-result');
   }
-  if (!Number.isFinite(distanceMeters) || distanceMeters <= 0) {
-    return { ok: false, reason: 'invalid-distance' };
-  }
-
-  const remaining = computeSetbackResult(
-    current,
-    vertices,
-    edgeIndex,
-    distanceMeters,
-    context.round
-  );
-  if (!remaining || sameOutline(remaining, current)) {
-    context.events.emit('setbackfailed', { reason: 'invalid-result', featureId: current.id });
-    return { ok: false, reason: 'invalid-result' };
-  }
+  const remaining = validated.feature;
 
   context.store.remove(current.id);
   context.store.add(remaining);
-  context.history.push(new SetbackAction(current, remaining, edgeIndex, distanceMeters));
+  context.history.push(new SetbackAction(current, remaining, edge.index, distanceMeters));
   context.events.emit('setback', {
     originalFeature: cloneFeature(current),
     feature: cloneFeature(remaining),
-    edgeIndex,
+    edgeIndex: edge.index,
     distance: distanceMeters,
   });
 
@@ -97,43 +66,13 @@ export function setback(
   };
 }
 
-/**
- * Split the polygon along the extended offset line and keep the part that
- * does not contain the original edge. `undefined` when the offset line
- * cannot be built, the split fails, or the kept part, once rounded, is not
- * a valid polygon.
- */
-function computeSetbackResult(
-  feature: LibreDrawFeature,
-  vertices: Position[],
-  edgeIndex: number,
-  distanceMeters: number,
-  round: CoordinateRounder
-): LibreDrawFeature | undefined {
-  let extendedStart: Position;
-  let extendedEnd: Position;
-  try {
-    const [offsetStart, offsetEnd] = computeEdgeOffsetLine(vertices, edgeIndex, distanceMeters);
-    [extendedStart, extendedEnd] = extendLine(offsetStart, offsetEnd, EXTENDED_OFFSET_LINE_RATIO);
-  } catch {
-    return undefined;
-  }
-
-  const splitResult = splitPolygon(feature, extendedStart, extendedEnd);
-  if (splitResult.type === 'error') {
-    return undefined;
-  }
-
-  // The band is whichever part still contains the original edge's start
-  // vertex; the other part is the setback result.
-  const edgeStart = vertices[edgeIndex];
-  const [featureA, featureB] = splitResult.features;
-  const ringA = (featureA.geometry as PolygonGeometry).coordinates[0];
-  const isASetbackBand = ringA.some(
-    (v) => Math.abs(v[0] - edgeStart[0]) < EPSILON && Math.abs(v[1] - edgeStart[1]) < EPSILON
-  );
-  const validation = tryValidateFeature(isASetbackBand ? featureB : featureA, round);
-  return validation.valid ? validation.feature : undefined;
+function fail(
+  context: OperationContext,
+  featureId: string,
+  reason: SetbackFailReason
+): OperationResult {
+  context.events.emit('setbackfailed', { reason, featureId });
+  return { ok: false, reason };
 }
 
 /**

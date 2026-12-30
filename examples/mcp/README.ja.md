@@ -102,21 +102,21 @@ MCP クライアントが Node のサーバーを起動し、stdio で通信し�
 
 ### ツール
 
-| ツール           | LibreDraw の呼び出し                            | 戻り値                                 |
-| ---------------- | ----------------------------------------------- | -------------------------------------- |
-| `get_features`   | `toGeoJSON()`                                   | FeatureCollection                      |
-| `get_feature`    | `getFeatureById(id)`                            | Feature または `null`                  |
-| `add_features`   | `addFeatures(features)`                         | `AddFeatureResult[]`                   |
-| `update_feature` | `updateFeature(id, { geometry, properties })`   | `OperationResult`                      |
-| `delete_feature` | `deleteFeature(id)`                             | 削除した Feature または `null`         |
-| `split`          | `split(id, [start, end])`                       | `OperationResult`                      |
-| `setback`        | `setback(id, { ring?, index }, distanceMeters)` | `OperationResult`                      |
-| `rotate`         | `rotate(id, angleDeg)`                          | `OperationResult`                      |
-| `union`          | `union(ids)`                                    | `OperationResult`                      |
-| `cut`            | `cut(id, cutter)`                               | `OperationResult`                      |
-| `reshape`        | `reshape(id, line)`                             | `OperationResult`                      |
-| `select_feature` | `selectFeature(id)`                             | `{ ok: true }` または `{ ok, reason }` |
-| `undo` / `redo`  | `undo()` / `redo()`                             | `boolean`                              |
+| ツール           | LibreDraw の呼び出し                                        | 戻り値                                 |
+| ---------------- | ----------------------------------------------------------- | -------------------------------------- |
+| `get_features`   | `toGeoJSON()`                                               | FeatureCollection                      |
+| `get_feature`    | `getFeatureById(id)`                                        | Feature または `null`                  |
+| `add_features`   | `addFeatures(features)`                                     | `AddFeatureResult[]`                   |
+| `update_feature` | `updateFeature(id, { geometry, properties })`               | `OperationResult`                      |
+| `delete_feature` | `deleteFeature(id)`                                         | 削除した Feature または `null`         |
+| `split`          | `split(id, [start, end])` / `split(id, { edge, distance })` | `OperationResult`                      |
+| `setback`        | `setback(id, { ring?, index }, distanceMeters)`             | `OperationResult`                      |
+| `rotate`         | `rotate(id, angleDeg)`                                      | `OperationResult`                      |
+| `union`          | `union(ids)`                                                | `OperationResult`                      |
+| `cut`            | `cut(id, cutter)`                                           | `OperationResult`                      |
+| `reshape`        | `reshape(id, line)`                                         | `OperationResult`                      |
+| `select_feature` | `selectFeature(id)`                                         | `{ ok: true }` または `{ ok, reason }` |
+| `undo` / `redo`  | `undo()` / `redo()`                                         | `boolean`                              |
 
 ### 失敗のとき
 

@@ -36,6 +36,12 @@ export interface Messages {
   setbackExecute: string;
   /** aria-label of the execute button. */
   setbackExecuteLabel: string;
+  /** aria-label of the choice between cutting the band off and splitting. */
+  setbackOperationInput: string;
+  /** Choice that discards the band along the edge. */
+  setbackOperationSetback: string;
+  /** Choice that keeps both parts. */
+  setbackOperationSplit: string;
 
   // Rotation angle popup
   /** aria-label of the angle field. */

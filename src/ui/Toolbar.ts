@@ -1,3 +1,4 @@
+import type { SetbackOperation } from '../types/operations';
 import type { Map as MaplibreMap } from 'maplibre-gl';
 import type { ToolbarOptions, ToolbarControls, InputMethod } from '../types/options';
 import type { Messages } from '../types/messages';
@@ -65,6 +66,7 @@ export interface ToolbarCallbacks {
   onSetbackClick(): void;
   onSetbackExecute(distance: number): void;
   onSetbackDistanceChange(distance: number): void;
+  onSetbackOperationChange(operation: SetbackOperation): void;
   onRotateClick(): void;
   onRotateExecute(angle: number): void;
   onRotateAngleChange(angle: number): void;
@@ -289,6 +291,14 @@ export class Toolbar {
   }
 
   /**
+   * Show a setback operation chosen elsewhere (the public API). No-op when
+   * the setback control is hidden.
+   */
+  setSetbackOperation(operation: SetbackOperation): void {
+    this.setbackInput?.setOperation(operation);
+  }
+
+  /**
    * Create all toolbar buttons based on the configured controls.
    */
   private createButtons(): void {
@@ -485,6 +495,7 @@ export class Toolbar {
       {
         onSubmit: (distance) => this.callbacks.onSetbackExecute(distance),
         onDistanceChange: (distance) => this.callbacks.onSetbackDistanceChange(distance),
+        onOperationChange: (operation) => this.callbacks.onSetbackOperationChange(operation),
       },
       this.messages
     );

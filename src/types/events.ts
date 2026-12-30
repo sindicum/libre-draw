@@ -66,7 +66,8 @@ export interface SplitEvent {
  * - `has-holes`: the target Polygon has an inner ring
  * - `invalid-intersection-count`: the line does not cross the outer ring exactly twice
  * - `self-intersecting-result`: a part would be self-intersecting
- * - `invalid-result`: a part failed validation (rounding at the coordinate limits)
+ * - `invalid-result`: a part failed validation (rounding at the coordinate limits, or a part
+ *   thinner than the coordinate precision), or the edge to split from is too short
  *
  * A minor version may add values (removing one is a breaking change), so
  * the type also accepts any other string: handle values you do not know.

@@ -32,6 +32,8 @@ import type {
   UpdateFeatureFailReason,
   RotateFailReason,
   EdgeRef,
+  EdgeSplit,
+  SetbackOperation,
   SplitOperationFailReason,
   SetbackOperationFailReason,
   UnionOperationFailReason,
@@ -377,6 +379,9 @@ interface Messages {
   setbackDistanceInput: string; // aria-label of the field
   setbackExecute: string; // visible text of the execute button
   setbackExecuteLabel: string; // aria-label of the execute button
+  setbackOperationInput: string; // aria-label of the cut off / split choice
+  setbackOperationSetback: string; // choice that discards the band along the edge
+  setbackOperationSplit: string; // choice that keeps both parts
   // Rotation angle popup
   rotateAngleInput: string;
   rotateExecute: string;
@@ -593,7 +598,7 @@ type RotateFailReason =
 
 ### `EdgeRef`
 
-A reference to one edge of a Polygon, used by [`setback()`](/api/libre-draw#setback-id-edge-distancemeters).
+A reference to one edge of a Polygon, used by [`setback()`](/api/libre-draw#setback-id-edge-distancemeters) and [`split()`](/api/libre-draw#split-id-line).
 
 ```ts
 interface EdgeRef {
@@ -604,8 +609,41 @@ interface EdgeRef {
 
 | Property | Type     | Description                                                                                                                                                                                            |
 | -------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ring`   | `number` | Ring index; `0` (the outer ring) when omitted. Setback does not support polygons with holes, so any other value is rejected with `'has-holes'`                                                         |
+| `ring`   | `number` | Ring index; `0` (the outer ring) when omitted. Setback and split do not support polygons with holes, so any other value is rejected with `'has-holes'`                                                 |
 | `index`  | `number` | Edge index within the ring, counted without the closing position: edge `i` runs from vertex `i` to vertex `i + 1`, and the last edge returns to vertex `0`. Same numbering as `SetbackEvent.edgeIndex` |
+
+---
+
+### `EdgeSplit`
+
+Where [`split()`](/api/libre-draw#split-id-line) divides a Polygon: along the line parallel to an edge, at a distance inward from it.
+
+```ts
+interface EdgeSplit {
+  edge: EdgeRef;
+  distance: number;
+}
+```
+
+| Property   | Type                  | Description                                                                                                         |
+| ---------- | --------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `edge`     | [`EdgeRef`](#edgeref) | The edge to measure from                                                                                            |
+| `distance` | `number`              | Distance in meters, greater than zero, measured as in [`setback()`](/api/libre-draw#setback-id-edge-distancemeters) |
+
+---
+
+### `SetbackOperation`
+
+What the [`setback` mode](/guide/modes#setback-mode) does at the line it previews. See [`setSetbackOperation()`](/api/libre-draw#setsetbackoperation-operation).
+
+```ts
+type SetbackOperation = 'setback' | 'split';
+```
+
+| Value       | Meaning                                   |
+| ----------- | ----------------------------------------- |
+| `'setback'` | Discard the band along the edge (default) |
+| `'split'`   | Split the polygon and keep both parts     |
 
 ---
 
@@ -614,13 +652,22 @@ interface EdgeRef {
 Failure codes of [`split()`](/api/libre-draw#split-id-line). The geometric codes are the [`SplitFailReason`](/api/events#payload-splitfailedevent) values of the `splitfailed` event, which is emitted alongside (a part that fails validation is `'invalid-result'`); the argument errors below emit no event.
 
 ```ts
-type SplitOperationFailReason = 'not-found' | 'not-splittable' | SplitFailReason;
+type SplitOperationFailReason =
+  | 'not-found'
+  | 'not-splittable'
+  | 'not-polygon'
+  | 'invalid-edge'
+  | 'invalid-distance'
+  | SplitFailReason;
 ```
 
-| Value              | Meaning                |
-| ------------------ | ---------------------- |
-| `'not-found'`      | No feature has that id |
-| `'not-splittable'` | The feature is a Point |
+| Value                | Meaning                                               |
+| -------------------- | ----------------------------------------------------- |
+| `'not-found'`        | No feature has that id                                |
+| `'not-splittable'`   | The feature is a Point (split along a line)           |
+| `'not-polygon'`      | An edge was given and the feature is not a Polygon    |
+| `'invalid-edge'`     | `edge.index` is not an integer in `[0, vertexCount)`  |
+| `'invalid-distance'` | The distance is not a finite number greater than zero |
 
 ---
 

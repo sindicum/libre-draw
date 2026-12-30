@@ -1,20 +1,23 @@
 import type { Messages } from '../types/messages';
+import type { SetbackOperation } from '../types/operations';
 import { MESSAGES_EN } from './messages';
 import { addHover } from './hover';
 
 export interface SetbackInputCallbacks {
   onSubmit(distance: number): void;
   onDistanceChange(distance: number): void;
+  onOperationChange(operation: SetbackOperation): void;
 }
 
 const DEFAULT_DISTANCE_METERS = 10;
 
 /**
- * Inline distance input used by setback mode.
+ * Inline distance input and operation choice used by setback mode.
  */
 export class SetbackInput {
   private container: HTMLDivElement;
   private input: HTMLInputElement;
+  private operationSelect: HTMLSelectElement;
   private executeButton: HTMLButtonElement;
   private callbacks: SetbackInputCallbacks;
 
@@ -38,6 +41,20 @@ export class SetbackInput {
     unit.style.fontSize = '12px';
     unit.style.color = '#333';
 
+    this.operationSelect = document.createElement('select');
+    this.operationSelect.setAttribute('aria-label', messages.setbackOperationInput);
+    const choices: [SetbackOperation, string][] = [
+      ['setback', messages.setbackOperationSetback],
+      ['split', messages.setbackOperationSplit],
+    ];
+    for (const [value, label] of choices) {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = label;
+      this.operationSelect.appendChild(option);
+    }
+    this.applySelectStyles();
+
     this.executeButton = document.createElement('button');
     this.executeButton.type = 'button';
     this.executeButton.textContent = messages.setbackExecute;
@@ -47,10 +64,12 @@ export class SetbackInput {
 
     this.container.appendChild(this.input);
     this.container.appendChild(unit);
+    this.container.appendChild(this.operationSelect);
     this.container.appendChild(this.executeButton);
 
     this.input.addEventListener('input', this.handleInput);
     this.input.addEventListener('keydown', this.handleKeyDown);
+    this.operationSelect.addEventListener('change', this.handleOperationChange);
     this.executeButton.addEventListener('click', this.handleExecute);
 
     this.setVisible(false);
@@ -67,6 +86,11 @@ export class SetbackInput {
    */
   setDistance(meters: number): void {
     this.input.value = String(meters);
+  }
+
+  /** Show an operation chosen elsewhere. Does not run the callbacks. */
+  setOperation(operation: SetbackOperation): void {
+    this.operationSelect.value = operation;
   }
 
   setVisible(visible: boolean): void {
@@ -94,6 +118,7 @@ export class SetbackInput {
   destroy(): void {
     this.input.removeEventListener('input', this.handleInput);
     this.input.removeEventListener('keydown', this.handleKeyDown);
+    this.operationSelect.removeEventListener('change', this.handleOperationChange);
     this.executeButton.removeEventListener('click', this.handleExecute);
     this.container.remove();
   }
@@ -112,6 +137,10 @@ export class SetbackInput {
     if (distance !== null) {
       this.callbacks.onSubmit(distance);
     }
+  };
+
+  private handleOperationChange = (): void => {
+    this.callbacks.onOperationChange(this.operationSelect.value as SetbackOperation);
   };
 
   private handleExecute = (): void => {
@@ -152,6 +181,16 @@ export class SetbackInput {
     s.border = '1px solid #c8c8c8';
     s.borderRadius = '4px';
     s.padding = '0 6px';
+    s.fontSize = '14px';
+  }
+
+  private applySelectStyles(): void {
+    const s = this.operationSelect.style;
+    s.height = '44px';
+    s.border = '1px solid #c8c8c8';
+    s.borderRadius = '4px';
+    s.background = '#fff';
+    s.padding = '0 4px';
     s.fontSize = '14px';
   }
 

@@ -71,7 +71,12 @@ export function dispatch(draw: DrawApi, tool: string, args: unknown): unknown {
       case 'delete_feature':
         return draw.deleteFeature(String(a.id)) ?? null;
       case 'split':
-        return draw.split(String(a.id), a.line as [Position, Position]);
+        return draw.split(
+          String(a.id),
+          a.line === undefined
+            ? { edge: a.edge as EdgeRef, distance: Number(a.distanceMeters) }
+            : (a.line as [Position, Position])
+        );
       case 'setback':
         return draw.setback(String(a.id), a.edge as EdgeRef, Number(a.distanceMeters));
       case 'rotate':

@@ -703,6 +703,38 @@ test('setback: picking a slanted edge and pressing the button moves it by the di
   expect(Math.abs(depths[0] - 500)).toBeLessThan(0.5);
 });
 
+test('setback: choosing split in the popup keeps both parts, and undo restores the polygon', async ({
+  page,
+  hasTouch,
+}) => {
+  const pointer = new Pointer(page, hasTouch);
+  await recordEvents(page, ['split', 'setback']);
+  await addPolygonFromScreen(page, [
+    [120, 260],
+    [240, 180],
+    [304, 276],
+    [184, 356],
+  ]);
+  await setMode(page, 'setback');
+  await page.getByLabel('Setback distance in meters').fill('500');
+  await page.getByLabel('What to do with the band along the edge').selectOption('Split');
+
+  await pointer.tap(212, 268);
+  // The middle of the edge from (120, 260) to (240, 180).
+  await pointer.tap(180, 220);
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as E2EWindow).draw.getSetbackEdge()))
+    .toBeDefined();
+  await page.getByRole('button', { name: 'Execute setback' }).click();
+
+  await expect.poll(() => featureCount(page)).toBe(2);
+  expect(await getEvents(page, 'split')).toHaveLength(1);
+  expect(await getEvents(page, 'setback')).toHaveLength(0);
+
+  await page.locator('[data-libre-draw-button="undo"]').click();
+  await expect.poll(() => featureCount(page)).toBe(1);
+});
+
 test('toolbar: on a short map the buttons that do not fit wrap into a second column, then scroll, and a popup beside them stays visible', async ({
   page,
   hasTouch,

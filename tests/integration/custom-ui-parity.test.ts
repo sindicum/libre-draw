@@ -164,6 +164,8 @@ describe('history state for a custom UI', () => {
     expect(() => draw.getSetbackDistance()).toThrow(LibreDrawError);
     expect(() => draw.setSetbackDistance(5)).toThrow(LibreDrawError);
     expect(() => draw.getSetbackEdge()).toThrow(LibreDrawError);
+    expect(() => draw.getSetbackOperation()).toThrow(LibreDrawError);
+    expect(() => draw.setSetbackOperation('split')).toThrow(LibreDrawError);
     expect(() => draw.setLayers([])).toThrow(LibreDrawError);
     expect(() => draw.getTopologicalEditing()).toThrow(LibreDrawError);
     expect(() => draw.setTopologicalEditing(true)).toThrow(LibreDrawError);
@@ -248,6 +250,40 @@ describe('setback distance for a custom UI', () => {
     draw.destroy();
   });
 
+  it('splits at the picked edge instead when the setback operation is split', () => {
+    const map = new FakeMap();
+    const draw = new LibreDraw(map.asMap(), { toolbar: false });
+    draw.addFeatures([square('sq')]);
+    const events: string[] = [];
+    draw.on('split', (e) => events.push(`split ${e.origin} ${e.features.length}`));
+    draw.on('setback', (e) => events.push(`setback ${e.origin}`));
+    const run = () => {
+      draw.setMode('setback');
+      clickAt(map, 30, 30);
+      clickAt(map, 30, 12);
+      pressEnter(map);
+    };
+
+    expect(draw.getSetbackOperation()).toBe('setback');
+    draw.setSetbackOperation('split');
+    expect(draw.getSetbackOperation()).toBe('split');
+    run();
+    expect(events).toEqual(['split user 2']);
+    expect(draw.getFeatures()).toHaveLength(2);
+
+    draw.undo();
+    expect(draw.getFeatures().map((f) => f.id)).toEqual(['sq']);
+
+    draw.setSetbackOperation('setback');
+    run();
+    expect(events).toEqual(['split user 2', 'setback user']);
+
+    expect(() => draw.setSetbackOperation('cut' as never)).toThrow(LibreDrawError);
+    expect(draw.getSetbackOperation()).toBe('setback');
+
+    draw.destroy();
+  });
+
   it('exposes the picked edge only while the setback mode previews it', () => {
     const map = new FakeMap();
     const draw = new LibreDraw(map.asMap(), { toolbar: false });
@@ -314,6 +350,31 @@ describe('setback distance for a custom UI', () => {
     field.value = '';
     field.dispatchEvent(new Event('input'));
     expect(draw.getSetbackDistance()).toBe(40);
+
+    draw.destroy();
+  });
+
+  it('shares the operation with the toolbar choice in both directions', () => {
+    const map = new FakeMap();
+    const draw = new LibreDraw(map.asMap());
+    draw.addFeatures([square('sq')]);
+    const popup = map.getContainer().querySelector('.libre-draw-setback-input')!;
+    const choice = popup.querySelector('select')!;
+    expect(choice.value).toBe('setback');
+
+    draw.setSetbackOperation('split');
+    expect(choice.value).toBe('split');
+    draw.setSetbackOperation('setback');
+
+    choice.value = 'split';
+    choice.dispatchEvent(new Event('change'));
+    expect(draw.getSetbackOperation()).toBe('split');
+
+    draw.setMode('setback');
+    clickAt(map, 30, 30);
+    clickAt(map, 30, 12);
+    popup.querySelector('button')!.click();
+    expect(draw.getFeatures()).toHaveLength(2);
 
     draw.destroy();
   });

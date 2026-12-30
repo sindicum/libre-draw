@@ -141,7 +141,8 @@ export type RotateFailReason =
  * `i` runs from vertex `i` to vertex `i + 1`, and the last edge returns to
  * vertex `0`. This is the same numbering as `SetbackEvent.edgeIndex`.
  * `ring` selects the ring (`0` is the outer ring, the default). Setback
- * does not support polygons with holes, so any other value is rejected
+ * and split
+ * do not support polygons with holes, so any other value is rejected
  * with `has-holes`.
  */
 export interface EdgeRef {
@@ -152,14 +153,42 @@ export interface EdgeRef {
 }
 
 /**
+ * Where {@link LibreDraw.split} divides a Polygon: along the line parallel to
+ * an edge, at a distance inward from it, as {@link LibreDraw.setback} does.
+ */
+export interface EdgeSplit {
+  edge: EdgeRef;
+  /** Distance from the edge in meters, greater than zero. */
+  distance: number;
+}
+
+/**
+ * What the setback mode does at the line it previews: `'setback'` discards
+ * the band along the edge, `'split'` keeps both parts.
+ */
+export type SetbackOperation = 'setback' | 'split';
+
+/**
  * Failure codes of {@link LibreDraw.split}. Geometric failures reuse the
  * `SplitFailReason` codes of the `splitfailed` event and emit that event;
  * the argument errors below emit nothing.
  *
  * - `not-found`: no feature has that id
  * - `not-splittable`: the feature is a Point
+ *
+ * With an {@link EdgeSplit}, `not-splittable` is replaced by:
+ *
+ * - `not-polygon`: the feature is not a Polygon
+ * - `invalid-edge`: `edge.index` is not an integer in `[0, vertexCount)`
+ * - `invalid-distance`: the distance is not a finite positive number
  */
-export type SplitOperationFailReason = 'not-found' | 'not-splittable' | SplitFailReason;
+export type SplitOperationFailReason =
+  | 'not-found'
+  | 'not-splittable'
+  | 'not-polygon'
+  | 'invalid-edge'
+  | 'invalid-distance'
+  | SplitFailReason;
 
 /**
  * Failure codes of {@link LibreDraw.setback}. Geometric failures reuse the

@@ -87,7 +87,11 @@
       </div>
       <div class="row" id="setback-row" hidden>
         <label>Distance <input id="setback-distance" type="number" min="0.1" step="0.1" /> m</label>
-        <button id="setback-execute" type="button">Set back picked edge</button>
+        <select id="setback-operation" aria-label="Setback operation">
+          <option value="setback">Cut off</option>
+          <option value="split">Split</option>
+        </select>
+        <button id="setback-execute" type="button">Apply to picked edge</button>
       </div>
       <div class="row" id="rotate-row" hidden>
         <label>Angle <input id="rotate-angle" type="number" step="1" value="90" /> °</label>
