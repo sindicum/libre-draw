@@ -486,19 +486,19 @@ draw.on('unionfailed', (e) => console.warn(e.reason));
 
 ## Setback Mode
 
-In setback mode, you select an edge and apply inward offset by distance. The band along the edge is cut off or, with **Split** chosen in the toolbar's popup, kept as a second polygon.
+In setback mode, you select an edge and apply inward offset by distance, or by the area to cut off when the toolbar's unit is **m²**. The band along the edge is cut off or, with **Split** chosen in the toolbar's popup, kept as a second polygon.
 
-| Action                 | Effect                |
-| ---------------------- | --------------------- |
-| Click on polygon       | Select setback target |
-| Click edge             | Start preview         |
-| Change distance        | Update preview line   |
-| Enter / execute button | Cut off, or split     |
-| Escape key             | Cancel and reset      |
+| Action                  | Effect                |
+| ----------------------- | --------------------- |
+| Click on polygon        | Select setback target |
+| Click edge              | Start preview         |
+| Change distance or area | Update preview line   |
+| Enter / execute button  | Cut off, or split     |
+| Escape key              | Cancel and reset      |
 
 The choice between cutting off and splitting is also [`setSetbackOperation()`](/api/libre-draw#setsetbackoperation-operation); splitting emits `split` / `splitfailed` instead of `setback` / `setbackfailed`.
 
-The distance is the toolbar's input field or, with or without the toolbar, [`setSetbackDistance()`](/api/libre-draw#setsetbackdistance-meters); the two share one value. The picked edge is readable with [`getSetbackEdge()`](/api/libre-draw#getsetbackedge), so a UI of your own can apply it with `setback()`.
+The distance or area is the toolbar's input field or, with or without the toolbar, [`setSetbackDistance()`](/api/libre-draw#setsetbackdistance-meters) or [`setSetbackArea()`](/api/libre-draw#setsetbackarea-squaremeters); field and methods share one value. Areas are measured as [`getArea()`](/api/libre-draw#getarea-id) does. No preview line is shown while the edge cannot be moved to cut the area. The picked edge is readable with [`getSetbackEdge()`](/api/libre-draw#getsetbackedge), so a UI of your own can apply it with `setback()`.
 
 ```ts
 draw.setMode('setback');

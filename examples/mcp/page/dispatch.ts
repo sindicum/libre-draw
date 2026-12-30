@@ -1,5 +1,11 @@
 import type { LibreDraw } from '../../../src';
-import type { EdgeRef, LibreDrawGeometry, FeatureProperties, Position } from '../../../src';
+import type {
+  EdgeRef,
+  EdgeSplit,
+  LibreDrawGeometry,
+  FeatureProperties,
+  Position,
+} from '../../../src';
 
 /**
  * The LibreDraw surface the bridge needs. Narrowed to the methods that map
@@ -74,11 +80,19 @@ export function dispatch(draw: DrawApi, tool: string, args: unknown): unknown {
         return draw.split(
           String(a.id),
           a.line === undefined
-            ? { edge: a.edge as EdgeRef, distance: Number(a.distanceMeters) }
+            ? ({ edge: a.edge, distance: a.distanceMeters, area: a.areaSquareMeters } as EdgeSplit)
             : (a.line as [Position, Position])
         );
       case 'setback':
-        return draw.setback(String(a.id), a.edge as EdgeRef, Number(a.distanceMeters));
+        return draw.setback(
+          String(a.id),
+          a.edge as EdgeRef,
+          a.areaSquareMeters === undefined
+            ? Number(a.distanceMeters)
+            : ({ distance: a.distanceMeters, area: a.areaSquareMeters } as unknown as {
+                area: number;
+              })
+        );
       case 'rotate':
         return draw.rotate(String(a.id), Number(a.angleDeg));
       case 'union':

@@ -66,6 +66,8 @@ export interface ToolbarCallbacks {
   onSetbackClick(): void;
   onSetbackExecute(distance: number): void;
   onSetbackDistanceChange(distance: number): void;
+  onSetbackAreaExecute(area: number): void;
+  onSetbackAreaChange(area: number): void;
   onSetbackOperationChange(operation: SetbackOperation): void;
   onRotateClick(): void;
   onRotateExecute(angle: number): void;
@@ -291,6 +293,15 @@ export class Toolbar {
   }
 
   /**
+   * Show a setback area set elsewhere (the public API) in the input field.
+   * No-op when the setback control is hidden.
+   * @param squareMeters - Area in square meters.
+   */
+  setSetbackArea(squareMeters: number): void {
+    this.setbackInput?.setArea(squareMeters);
+  }
+
+  /**
    * Show a setback operation chosen elsewhere (the public API). No-op when
    * the setback control is hidden.
    */
@@ -495,6 +506,8 @@ export class Toolbar {
       {
         onSubmit: (distance) => this.callbacks.onSetbackExecute(distance),
         onDistanceChange: (distance) => this.callbacks.onSetbackDistanceChange(distance),
+        onAreaSubmit: (area) => this.callbacks.onSetbackAreaExecute(area),
+        onAreaChange: (area) => this.callbacks.onSetbackAreaChange(area),
         onOperationChange: (operation) => this.callbacks.onSetbackOperationChange(operation),
       },
       this.messages

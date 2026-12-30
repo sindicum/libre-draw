@@ -735,6 +735,39 @@ test('setback: choosing split in the popup keeps both parts, and undo restores t
   await expect.poll(() => featureCount(page)).toBe(1);
 });
 
+test('setback: with square meters chosen, the band cut off has the area typed', async ({
+  page,
+  hasTouch,
+}) => {
+  const pointer = new Pointer(page, hasTouch);
+  await addPolygonFromScreen(page, [
+    [120, 260],
+    [240, 180],
+    [304, 276],
+    [184, 356],
+  ]);
+  const area = () =>
+    page.evaluate(() => {
+      const { draw } = window as unknown as E2EWindow;
+      return draw.getArea(draw.getFeatures()[0].id)!;
+    });
+  const total = await area();
+  await setMode(page, 'setback');
+  await page.getByLabel('Unit').selectOption('m²');
+  await page.getByLabel('Setback area in square meters').fill('1000000');
+
+  await pointer.tap(212, 268);
+  // The middle of the edge from (120, 260) to (240, 180).
+  await pointer.tap(180, 220);
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as E2EWindow).draw.getSetbackEdge()))
+    .toBeDefined();
+  await page.getByRole('button', { name: 'Execute setback' }).click();
+
+  await expect.poll(area).toBeLessThan(total);
+  expect(Math.abs(total - (await area()) - 1_000_000)).toBeLessThan(10);
+});
+
 test('toolbar: on a short map the buttons that do not fit wrap into a second column, then scroll, and a popup beside them stays visible', async ({
   page,
   hasTouch,

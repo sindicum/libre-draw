@@ -1,6 +1,7 @@
 import type { EventInput, LibreDrawEventMap } from '../types/events';
 import type { Action, CoordinateRounder, LibreDrawFeature, Position } from '../types/features';
 import type { SnapConfig } from '../types/options';
+import type { AreaMeasure } from '../utils/area';
 import type { ViewportBounds } from '../utils/snap';
 import type { SelectionManager } from './SelectionManager';
 
@@ -48,6 +49,8 @@ export interface ModeContext {
   getScreenPoint(lngLat: { lng: number; lat: number }): { x: number; y: number };
   setDragPan(enabled: boolean): void;
   getSetbackDistance(): number;
+  /** Computes areas as `getArea()` does. */
+  measureArea: AreaMeasure;
   getSnapConfig(): SnapConfig;
   getViewportBounds(): ViewportBounds;
   /**

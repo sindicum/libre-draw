@@ -376,7 +376,9 @@ interface Messages {
   toolbarUndo: string;
   toolbarRedo: string;
   // Setback distance popup
-  setbackDistanceInput: string; // aria-label of the field
+  setbackDistanceInput: string; // aria-label of the field while it takes a distance
+  setbackAreaInput: string; // ... while it takes an area
+  setbackUnitInput: string; // aria-label of the m / m² choice
   setbackExecute: string; // visible text of the execute button
   setbackExecuteLabel: string; // aria-label of the execute button
   setbackOperationInput: string; // aria-label of the cut off / split choice
@@ -453,7 +455,7 @@ Structured outcomes returned by the public API. None of them is thrown; narrow o
 
 ### `OperationResult`
 
-The result of an operation that changes the store ([`setFeatures`](/api/libre-draw#setfeatures-geojson), [`updateFeature`](/api/libre-draw#updatefeature-id-patch), [`rotate`](/api/libre-draw#rotate-id-angledeg), [`split`](/api/libre-draw#split-id-line), [`setback`](/api/libre-draw#setback-id-edge-distancemeters), [`union`](/api/libre-draw#union-ids), [`cut`](/api/libre-draw#cut-id-cutter), and [`reshape`](/api/libre-draw#reshape-id-line)).
+The result of an operation that changes the store ([`setFeatures`](/api/libre-draw#setfeatures-geojson), [`updateFeature`](/api/libre-draw#updatefeature-id-patch), [`rotate`](/api/libre-draw#rotate-id-angledeg), [`split`](/api/libre-draw#split-id-line), [`setback`](/api/libre-draw#setback-id-edge-amount), [`union`](/api/libre-draw#union-ids), [`cut`](/api/libre-draw#cut-id-cutter), and [`reshape`](/api/libre-draw#reshape-id-line)).
 
 ```ts
 interface OperationSuccess {
@@ -598,7 +600,7 @@ type RotateFailReason =
 
 ### `EdgeRef`
 
-A reference to one edge of a Polygon, used by [`setback()`](/api/libre-draw#setback-id-edge-distancemeters) and [`split()`](/api/libre-draw#split-id-line).
+A reference to one edge of a Polygon, used by [`setback()`](/api/libre-draw#setback-id-edge-amount) and [`split()`](/api/libre-draw#split-id-line).
 
 ```ts
 interface EdgeRef {
@@ -616,19 +618,19 @@ interface EdgeRef {
 
 ### `EdgeSplit`
 
-Where [`split()`](/api/libre-draw#split-id-line) divides a Polygon: along the line parallel to an edge, at a distance inward from it.
+Where [`split()`](/api/libre-draw#split-id-line) divides a Polygon: along the line parallel to an edge, inward from it by a distance or by the area between them. [`setback()`](/api/libre-draw#setback-id-edge-amount) uses the same line.
 
 ```ts
-interface EdgeSplit {
-  edge: EdgeRef;
-  distance: number;
-}
+type EdgeSplit =
+  | { edge: EdgeRef; distance: number; area?: undefined }
+  | { edge: EdgeRef; area: number; distance?: undefined };
 ```
 
-| Property   | Type                  | Description                                                                                                         |
-| ---------- | --------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `edge`     | [`EdgeRef`](#edgeref) | The edge to measure from                                                                                            |
-| `distance` | `number`              | Distance in meters, greater than zero, measured as in [`setback()`](/api/libre-draw#setback-id-edge-distancemeters) |
+| Property   | Type                  | Description                                                                                                                         |
+| ---------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `edge`     | [`EdgeRef`](#edgeref) | The edge to measure from                                                                                                            |
+| `distance` | `number`              | Distance in meters, greater than zero                                                                                               |
+| `area`     | `number`              | Area on the edge's side of the line in square meters, greater than zero, measured as [`getArea()`](/api/libre-draw#getarea-id) does |
 
 ---
 
@@ -658,6 +660,8 @@ type SplitOperationFailReason =
   | 'not-polygon'
   | 'invalid-edge'
   | 'invalid-distance'
+  | 'invalid-area'
+  | 'invalid-amount'
   | SplitFailReason;
 ```
 
@@ -668,16 +672,24 @@ type SplitOperationFailReason =
 | `'not-polygon'`      | An edge was given and the feature is not a Polygon    |
 | `'invalid-edge'`     | `edge.index` is not an integer in `[0, vertexCount)`  |
 | `'invalid-distance'` | The distance is not a finite number greater than zero |
+| `'invalid-area'`     | The area is not a finite number greater than zero     |
+| `'invalid-amount'`   | Both or neither of `distance` and `area` are given    |
 
 ---
 
 ### `SetbackOperationFailReason`
 
-Failure codes of [`setback()`](/api/libre-draw#setback-id-edge-distancemeters). The geometric codes are the [`SetbackFailReason`](/api/events#payload-setbackfailedevent) values of the `setbackfailed` event, which is emitted alongside; the argument errors below emit no event.
+Failure codes of [`setback()`](/api/libre-draw#setback-id-edge-amount). The geometric codes are the [`SetbackFailReason`](/api/events#payload-setbackfailedevent) values of the `setbackfailed` event, which is emitted alongside; the argument errors below emit no event.
 
 ```ts
 type SetbackOperationFailReason =
-  'not-found' | 'not-polygon' | 'invalid-edge' | 'invalid-distance' | SetbackFailReason;
+  | 'not-found'
+  | 'not-polygon'
+  | 'invalid-edge'
+  | 'invalid-distance'
+  | 'invalid-area'
+  | 'invalid-amount'
+  | SetbackFailReason;
 ```
 
 | Value                | Meaning                                               |
@@ -686,6 +698,8 @@ type SetbackOperationFailReason =
 | `'not-polygon'`      | The feature is not a Polygon                          |
 | `'invalid-edge'`     | `edge.index` is not an integer in `[0, vertexCount)`  |
 | `'invalid-distance'` | The distance is not a finite number greater than zero |
+| `'invalid-area'`     | The area is not a finite number greater than zero     |
+| `'invalid-amount'`   | The object has no `area`                              |
 
 ---
 

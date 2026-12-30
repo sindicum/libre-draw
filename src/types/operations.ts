@@ -154,13 +154,12 @@ export interface EdgeRef {
 
 /**
  * Where {@link LibreDraw.split} divides a Polygon: along the line parallel to
- * an edge, at a distance inward from it, as {@link LibreDraw.setback} does.
+ * an edge, inward from it by a distance in meters, or by the area in square
+ * meters between them. {@link LibreDraw.setback} uses the same line.
  */
-export interface EdgeSplit {
-  edge: EdgeRef;
-  /** Distance from the edge in meters, greater than zero. */
-  distance: number;
-}
+export type EdgeSplit =
+  | { edge: EdgeRef; distance: number; area?: undefined }
+  | { edge: EdgeRef; area: number; distance?: undefined };
 
 /**
  * What the setback mode does at the line it previews: `'setback'` discards
@@ -181,6 +180,8 @@ export type SetbackOperation = 'setback' | 'split';
  * - `not-polygon`: the feature is not a Polygon
  * - `invalid-edge`: `edge.index` is not an integer in `[0, vertexCount)`
  * - `invalid-distance`: the distance is not a finite positive number
+ * - `invalid-area`: the area is not a finite positive number
+ * - `invalid-amount`: both or neither of `distance` and `area` are given
  */
 export type SplitOperationFailReason =
   | 'not-found'
@@ -188,6 +189,8 @@ export type SplitOperationFailReason =
   | 'not-polygon'
   | 'invalid-edge'
   | 'invalid-distance'
+  | 'invalid-area'
+  | 'invalid-amount'
   | SplitFailReason;
 
 /**
@@ -199,9 +202,17 @@ export type SplitOperationFailReason =
  * - `not-polygon`: the feature is not a Polygon
  * - `invalid-edge`: `edge.index` is not an integer in `[0, vertexCount)`
  * - `invalid-distance`: the distance is not a finite positive number
+ * - `invalid-area`: the area is not a finite positive number
+ * - `invalid-amount`: the object has no `area`
  */
 export type SetbackOperationFailReason =
-  'not-found' | 'not-polygon' | 'invalid-edge' | 'invalid-distance' | SetbackFailReason;
+  | 'not-found'
+  | 'not-polygon'
+  | 'invalid-edge'
+  | 'invalid-distance'
+  | 'invalid-area'
+  | 'invalid-amount'
+  | SetbackFailReason;
 
 /**
  * Failure codes of {@link LibreDraw.union}. Geometric failures reuse the

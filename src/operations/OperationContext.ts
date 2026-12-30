@@ -1,10 +1,11 @@
 import type { EventInput, LibreDrawEventMap } from '../types/events';
 import type { Action, CoordinateRounder, LibreDrawFeature } from '../types/features';
+import type { AreaMeasure } from '../utils/area';
 
 /**
  * The smallest set of dependencies an editing operation needs: read and
- * write the store, record one history step, emit events, and round
- * coordinates to the instance's precision.
+ * write the store, record one history step, emit events, round coordinates
+ * to the instance's precision, and measure areas.
  *
  * Rendering is deliberately absent. An operation changes the store and
  * reports what it did; the caller (facade or mode) redraws and re-syncs
@@ -26,4 +27,6 @@ export interface OperationContext {
   };
   /** Rounds a shape before it is validated and stored. */
   round: CoordinateRounder;
+  /** Computes areas as `getArea()` does. */
+  measureArea: AreaMeasure;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveUiState, parseSetbackDistance } from '../../../examples/custom-ui/state';
+import { deriveUiState, parseSetbackAmount } from '../../../examples/custom-ui/state';
 import type { UiInputs } from '../../../examples/custom-ui/state';
 
 const idle: UiInputs = {
@@ -57,15 +57,15 @@ describe('deriveUiState (examples/custom-ui)', () => {
   });
 });
 
-describe('parseSetbackDistance (examples/custom-ui)', () => {
+describe('parseSetbackAmount (examples/custom-ui)', () => {
   it('accepts a finite positive number', () => {
-    expect(parseSetbackDistance('25')).toBe(25);
-    expect(parseSetbackDistance(' 0.5 ')).toBe(0.5);
+    expect(parseSetbackAmount('25')).toBe(25);
+    expect(parseSetbackAmount(' 0.5 ')).toBe(0.5);
   });
 
   // An empty or invalid field must not execute with the last accepted
   // distance, so it parses to null rather than to a default.
   it.each(['', '0', '-3', 'abc', 'Infinity'])('rejects %j', (value) => {
-    expect(parseSetbackDistance(value)).toBeNull();
+    expect(parseSetbackAmount(value)).toBeNull();
   });
 });

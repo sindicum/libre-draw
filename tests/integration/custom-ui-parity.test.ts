@@ -166,6 +166,8 @@ describe('history state for a custom UI', () => {
     expect(() => draw.getSetbackEdge()).toThrow(LibreDrawError);
     expect(() => draw.getSetbackOperation()).toThrow(LibreDrawError);
     expect(() => draw.setSetbackOperation('split')).toThrow(LibreDrawError);
+    expect(() => draw.getSetbackArea()).toThrow(LibreDrawError);
+    expect(() => draw.setSetbackArea(5)).toThrow(LibreDrawError);
     expect(() => draw.setLayers([])).toThrow(LibreDrawError);
     expect(() => draw.getTopologicalEditing()).toThrow(LibreDrawError);
     expect(() => draw.setTopologicalEditing(true)).toThrow(LibreDrawError);
@@ -359,7 +361,9 @@ describe('setback distance for a custom UI', () => {
     const draw = new LibreDraw(map.asMap());
     draw.addFeatures([square('sq')]);
     const popup = map.getContainer().querySelector('.libre-draw-setback-input')!;
-    const choice = popup.querySelector('select')!;
+    const choice = popup.querySelector<HTMLSelectElement>(
+      'select[aria-label="What to do with the band along the edge"]'
+    )!;
     expect(choice.value).toBe('setback');
 
     draw.setSetbackOperation('split');
@@ -375,6 +379,91 @@ describe('setback distance for a custom UI', () => {
     clickAt(map, 30, 12);
     popup.querySelector('button')!.click();
     expect(draw.getFeatures()).toHaveLength(2);
+
+    draw.destroy();
+  });
+
+  it('previews and applies an area until a distance is set again', () => {
+    const map = new FakeMap();
+    const draw = new LibreDraw(map.asMap(), { toolbar: false });
+    draw.addFeatures([square('sq')]);
+    const setbacks: { area?: number; distance: number }[] = [];
+    draw.on('setback', ({ area, distance }) => setbacks.push({ area, distance }));
+    const total = draw.getArea('sq')!;
+    const preview = () => map.getSourceData(SOURCE_IDS.PREVIEW)?.features ?? [];
+    const pick = () => {
+      draw.setMode('setback');
+      clickAt(map, 30, 30);
+      clickAt(map, 30, 12);
+    };
+
+    expect(draw.getSetbackArea()).toBeUndefined();
+    expect(draw.setSetbackArea(total / 4)).toBe(true);
+    expect(draw.getSetbackArea()).toBe(total / 4);
+    expect(draw.getSetbackDistance()).toBe(10);
+    for (const invalid of [0, -1, Number.NaN]) expect(draw.setSetbackArea(invalid)).toBe(false);
+    expect(draw.getSetbackArea()).toBe(total / 4);
+
+    pick();
+    expect(preview()).toHaveLength(1);
+    draw.setSetbackArea(total * 2); // cannot be cut: no line to show
+    expect(preview()).toHaveLength(0);
+    draw.setSetbackArea(total / 4);
+    expect(preview()).toHaveLength(1);
+    pressEnter(map);
+    expect(draw.getArea(draw.getFeatures()[0].id)! / total).toBeCloseTo(0.75, 6);
+
+    draw.undo();
+    draw.redo(); // reports the area again
+    expect(setbacks.map((e) => e.area)).toEqual([total / 4, total / 4]);
+    draw.undo();
+
+    draw.setSetbackDistance(25);
+    expect(draw.getSetbackArea()).toBeUndefined();
+    pick();
+    pressEnter(map);
+    expect(setbacks[2]).toEqual({ area: undefined, distance: 25 });
+
+    draw.destroy();
+  });
+
+  it('shares the distance or area with the toolbar field and its unit in both directions', () => {
+    const map = new FakeMap();
+    const draw = new LibreDraw(map.asMap());
+    draw.addFeatures([square('sq')]);
+    const popup = map.getContainer().querySelector('.libre-draw-setback-input')!;
+    const field = popup.querySelector('input')!;
+    const unit = popup.querySelector<HTMLSelectElement>('select[aria-label="Unit"]')!;
+    const chooseUnit = (value: string) => {
+      unit.value = value;
+      unit.dispatchEvent(new Event('change'));
+    };
+    expect(unit.value).toBe('distance');
+
+    draw.setSetbackArea(250);
+    expect([field.value, unit.value]).toEqual(['250', 'area']);
+    expect(field.getAttribute('aria-label')).toBe('Setback area in square meters');
+    draw.setSetbackDistance(30);
+    expect([field.value, unit.value]).toEqual(['30', 'distance']);
+    expect(field.getAttribute('aria-label')).toBe('Setback distance in meters');
+
+    // Each unit keeps its own last value.
+    chooseUnit('area');
+    expect(field.value).toBe('250');
+    expect(draw.getSetbackArea()).toBe(250);
+    chooseUnit('distance');
+    expect(field.value).toBe('30');
+    expect(draw.getSetbackArea()).toBeUndefined();
+
+    chooseUnit('area');
+    const total = draw.getArea('sq')!;
+    field.value = String(total / 2);
+    field.dispatchEvent(new Event('input'));
+    draw.setMode('setback');
+    clickAt(map, 30, 30);
+    clickAt(map, 30, 12);
+    popup.querySelector('button')!.click();
+    expect(draw.getArea(draw.getFeatures()[0].id)! / total).toBeCloseTo(0.5, 6);
 
     draw.destroy();
   });

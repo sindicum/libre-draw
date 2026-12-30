@@ -65,6 +65,10 @@ describe('dispatch', () => {
       reason: 'invalid-distance',
     });
     expect(draw.setback).toHaveBeenCalledWith('a', { index: 2 }, 10);
+    dispatch(draw, 'setback', { id: 'a', edge: { index: 2 }, areaSquareMeters: 200 });
+    expect(draw.setback).toHaveBeenLastCalledWith('a', { index: 2 }, { area: 200 });
+    dispatch(draw, 'split', { id: 'a', edge: { index: 2 }, areaSquareMeters: 200 });
+    expect(draw.split).toHaveBeenLastCalledWith('a', { edge: { index: 2 }, area: 200 });
 
     dispatch(draw, 'rotate', { id: 'a', angleDeg: 90 });
     expect(draw.rotate).toHaveBeenCalledWith('a', 90);

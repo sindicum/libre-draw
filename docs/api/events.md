@@ -170,7 +170,7 @@ draw.on('delete', (e) => {
 
 ## `split`
 
-Emitted when a polygon or line is successfully split into two, in `split` mode, in `setback` mode with the [`split` operation](/api/libre-draw#setsetbackoperation-operation), or through [`split()`](/api/libre-draw#split-id-line) (`origin` tells `'user'` from `'api'`). When split at a distance from an edge, `features` holds the part along the edge first. Undoing a split emits a [`delete`](#delete) for each half and a [`create`](#create) for the original; redoing it emits a `delete` for the original followed by `split` again.
+Emitted when a polygon or line is successfully split into two, in `split` mode, in `setback` mode with the [`split` operation](/api/libre-draw#setsetbackoperation-operation), or through [`split()`](/api/libre-draw#split-id-line) (`origin` tells `'user'` from `'api'`). When split along an edge (`{ edge, distance }` or `{ edge, area }`), `features` holds the part along the edge first. Undoing a split emits a [`delete`](#delete) for each half and a [`create`](#create) for the original; redoing it emits a `delete` for the original followed by `split` again.
 
 ### Payload: `SplitEvent`
 
@@ -204,7 +204,7 @@ draw.on('split', (e) => {
 
 ## `splitfailed`
 
-Emitted when a split fails for a geometric reason, in `split` mode, in `setback` mode with the [`split` operation](/api/libre-draw#setsetbackoperation-operation), or through [`split()`](/api/libre-draw#split-id-line). Argument errors of the API (`'not-found'`, `'not-splittable'`, `'not-polygon'`, `'invalid-edge'`, `'invalid-distance'`) are only returned, not emitted. `'invalid-result'` means a part failed validation, which only happens by rounding (at the coordinate limits, or for a part thinner than the coordinate precision), or that the edge to split from is too short.
+Emitted when a split fails for a geometric reason, in `split` mode, in `setback` mode with the [`split` operation](/api/libre-draw#setsetbackoperation-operation), or through [`split()`](/api/libre-draw#split-id-line). Argument errors of the API (`'not-found'`, `'not-splittable'`, `'not-polygon'`, `'invalid-edge'`, `'invalid-distance'`, `'invalid-area'`, `'invalid-amount'`) are only returned, not emitted. `'invalid-result'` means a part failed validation, which only happens by rounding (at the coordinate limits, or for a part thinner than the coordinate precision), that the edge to split from is too short, or that no line gives the requested area.
 
 ### Payload: `SplitFailedEvent`
 
@@ -243,7 +243,7 @@ draw.on('splitfailed', (e) => {
 
 ## `setback`
 
-Emitted when a setback succeeds, in `setback` mode or through [`setback()`](/api/libre-draw#setback-id-edge-distancemeters). Undoing it emits a [`delete`](#delete) for the result and a [`create`](#create) for the original; redoing it emits `setback` again.
+Emitted when a setback succeeds, in `setback` mode or through [`setback()`](/api/libre-draw#setback-id-edge-amount). Undoing it emits a [`delete`](#delete) for the result and a [`create`](#create) for the original; redoing it emits `setback` again.
 
 ### Payload: `SetbackEvent`
 
@@ -254,16 +254,18 @@ interface SetbackEvent {
   feature: LibreDrawFeature;
   edgeIndex: number;
   distance: number;
+  area?: number;
 }
 ```
 
-| Property          | Type                                              | Description                                |
-| ----------------- | ------------------------------------------------- | ------------------------------------------ |
-| `origin`          | [`EventOrigin`](#event-origin)                    | Who caused the change: `'api'` or `'user'` |
-| `originalFeature` | [`LibreDrawFeature`](/api/types#libredrawfeature) | The source polygon before setback          |
-| `feature`         | [`LibreDrawFeature`](/api/types#libredrawfeature) | Result polygon after setback               |
-| `edgeIndex`       | `number`                                          | Applied edge index                         |
-| `distance`        | `number`                                          | Setback distance in meters                 |
+| Property          | Type                                              | Description                                                            |
+| ----------------- | ------------------------------------------------- | ---------------------------------------------------------------------- |
+| `origin`          | [`EventOrigin`](#event-origin)                    | Who caused the change: `'api'` or `'user'`                             |
+| `originalFeature` | [`LibreDrawFeature`](/api/types#libredrawfeature) | The source polygon before setback                                      |
+| `feature`         | [`LibreDrawFeature`](/api/types#libredrawfeature) | Result polygon after setback                                           |
+| `edgeIndex`       | `number`                                          | Applied edge index                                                     |
+| `distance`        | `number`                                          | Setback distance in meters; when an area was given, the one it came to |
+| `area`            | `number \| undefined`                             | The area given, in square meters. Absent when a distance was given     |
 
 ### Example
 
@@ -278,7 +280,7 @@ draw.on('setback', (e) => {
 
 ## `setbackfailed`
 
-Emitted when a setback fails for a geometric reason, in `setback` mode or through [`setback()`](/api/libre-draw#setback-id-edge-distancemeters). Argument errors of the API (`'not-found'`, `'not-polygon'`, `'invalid-edge'`, `'invalid-distance'`) are only returned, not emitted.
+Emitted when a setback fails for a geometric reason, in `setback` mode or through [`setback()`](/api/libre-draw#setback-id-edge-amount). Argument errors of the API (`'not-found'`, `'not-polygon'`, `'invalid-edge'`, `'invalid-distance'`, `'invalid-area'`, `'invalid-amount'`) are only returned, not emitted.
 
 ### Payload: `SetbackFailedEvent`
 
@@ -298,10 +300,10 @@ interface SetbackFailedEvent {
 | `reason`    | `SetbackFailReason`            | Reason of setback failure                  |
 | `featureId` | `string`                       | Target feature ID                          |
 
-| Reason             | Meaning                                                                                                                                                                                                                                           |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `'has-holes'`      | The polygon has a hole, or the edge is not on the outer ring                                                                                                                                                                                      |
-| `'invalid-result'` | The offset line cannot be built, it does not divide the polygon in two (the distance reaches past the opposite side), the remaining part failed validation, or it rounds back to the original outline (a distance below the coordinate precision) |
+| Reason             | Meaning                                                                                                                                                                                                                                                                                   |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `'has-holes'`      | The polygon has a hole, or the edge is not on the outer ring                                                                                                                                                                                                                              |
+| `'invalid-result'` | The offset line cannot be built, it does not divide the polygon in two (the distance reaches past the opposite side, or no line cuts off the requested area), the remaining part failed validation, or it rounds back to the original outline (a distance below the coordinate precision) |
 
 ### Example
 

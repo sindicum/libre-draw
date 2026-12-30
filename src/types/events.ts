@@ -97,7 +97,8 @@ export interface SplitFailedEvent {
  * - `has-holes`: the target Polygon has an inner ring, or the edge is not
  *   on the outer ring
  * - `invalid-result`: the offset line cannot be built, it does not divide the
- *   polygon in two (the distance reaches past the opposite side), the
+ *   polygon in two (the distance reaches past the opposite side, or no line
+ *   leaves the given area), the
  *   remaining part failed validation, or it rounds back to the original
  *   outline (a distance below the coordinate precision)
  *
@@ -115,7 +116,10 @@ export interface SetbackEvent {
   originalFeature: LibreDrawFeature;
   feature: LibreDrawFeature;
   edgeIndex: number;
+  /** Distance in meters; when an area was given, the one it came to. */
   distance: number;
+  /** The area given in square meters. Absent when a distance was given. */
+  area?: number;
 }
 
 /**

@@ -30,8 +30,12 @@ export interface Messages {
   toolbarRedo: string;
 
   // Setback distance popup
-  /** aria-label of the distance field. */
+  /** aria-label of the field while it takes a distance. */
   setbackDistanceInput: string;
+  /** aria-label of the field while it takes an area. */
+  setbackAreaInput: string;
+  /** aria-label of the choice between meters and square meters. */
+  setbackUnitInput: string;
   /** Visible text of the execute button. */
   setbackExecute: string;
   /** aria-label of the execute button. */

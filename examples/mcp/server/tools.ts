@@ -44,21 +44,23 @@ export const TOOLS = {
   },
   split: {
     description:
-      'Split a Polygon or LineString along the line through two positions (line), or a Polygon along the line parallel to one of its edges, a distance in meters inward (edge and distanceMeters). Pass either line, or edge with distanceMeters. Returns an OperationResult with created (two parts; with edge, the part along the edge first) and deleted (the original).',
+      'Split a Polygon or LineString along the line through two positions (line), or a Polygon along the line parallel to one of its edges, inward by a distance (edge and distanceMeters) or by the area between them (edge and areaSquareMeters). Pass line, or edge with one of the two. Returns an OperationResult with created (two parts; with edge, the part along the edge first) and deleted (the original).',
     inputSchema: z.object({
       id: z.string(),
       line: z.tuple([position, position]).optional(),
       edge: edgeRef.optional(),
       distanceMeters: z.number().optional(),
+      areaSquareMeters: z.number().optional(),
     }),
   },
   setback: {
     description:
-      'Move one edge of a Polygon inward by a distance in meters. edge.index counts edges from vertex 0; ring is 0 (outer) or omitted. Returns an OperationResult.',
+      'Move one edge of a Polygon inward, by a distance (distanceMeters) or by the area to cut off (areaSquareMeters); pass one of the two. edge.index counts edges from vertex 0; ring is 0 (outer) or omitted. Returns an OperationResult.',
     inputSchema: z.object({
       id: z.string(),
       edge: edgeRef,
-      distanceMeters: z.number(),
+      distanceMeters: z.number().optional(),
+      areaSquareMeters: z.number().optional(),
     }),
   },
   rotate: {

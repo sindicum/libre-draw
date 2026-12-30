@@ -6,23 +6,38 @@ import { addHover } from './hover';
 export interface SetbackInputCallbacks {
   onSubmit(distance: number): void;
   onDistanceChange(distance: number): void;
+  onAreaSubmit(area: number): void;
+  onAreaChange(area: number): void;
   onOperationChange(operation: SetbackOperation): void;
 }
 
 const DEFAULT_DISTANCE_METERS = 10;
+const DEFAULT_AREA_SQUARE_METERS = 100;
+
+/** What the field's number is. */
+type SetbackUnit = 'distance' | 'area';
 
 /**
- * Inline distance input and operation choice used by setback mode.
+ * Inline distance or area input and operation choice used by setback mode.
  */
 export class SetbackInput {
   private container: HTMLDivElement;
   private input: HTMLInputElement;
+  private unitSelect: HTMLSelectElement;
   private operationSelect: HTMLSelectElement;
   private executeButton: HTMLButtonElement;
   private callbacks: SetbackInputCallbacks;
+  private messages: Messages;
+  private unit: SetbackUnit = 'distance';
+  /** The last value of the unit that is not shown. */
+  private values: Record<SetbackUnit, string> = {
+    distance: String(DEFAULT_DISTANCE_METERS),
+    area: String(DEFAULT_AREA_SQUARE_METERS),
+  };
 
   constructor(callbacks: SetbackInputCallbacks, messages: Messages = MESSAGES_EN) {
     this.callbacks = callbacks;
+    this.messages = messages;
 
     this.container = document.createElement('div');
     this.container.className = 'libre-draw-setback-input';
@@ -36,24 +51,14 @@ export class SetbackInput {
     this.input.setAttribute('aria-label', messages.setbackDistanceInput);
     this.applyInputStyles();
 
-    const unit = document.createElement('span');
-    unit.textContent = 'm';
-    unit.style.fontSize = '12px';
-    unit.style.color = '#333';
-
-    this.operationSelect = document.createElement('select');
-    this.operationSelect.setAttribute('aria-label', messages.setbackOperationInput);
-    const choices: [SetbackOperation, string][] = [
+    this.unitSelect = createSelect(messages.setbackUnitInput, [
+      ['distance', 'm'],
+      ['area', 'm²'],
+    ]);
+    this.operationSelect = createSelect(messages.setbackOperationInput, [
       ['setback', messages.setbackOperationSetback],
       ['split', messages.setbackOperationSplit],
-    ];
-    for (const [value, label] of choices) {
-      const option = document.createElement('option');
-      option.value = value;
-      option.textContent = label;
-      this.operationSelect.appendChild(option);
-    }
-    this.applySelectStyles();
+    ]);
 
     this.executeButton = document.createElement('button');
     this.executeButton.type = 'button';
@@ -63,12 +68,13 @@ export class SetbackInput {
     addHover(this.executeButton);
 
     this.container.appendChild(this.input);
-    this.container.appendChild(unit);
+    this.container.appendChild(this.unitSelect);
     this.container.appendChild(this.operationSelect);
     this.container.appendChild(this.executeButton);
 
     this.input.addEventListener('input', this.handleInput);
     this.input.addEventListener('keydown', this.handleKeyDown);
+    this.unitSelect.addEventListener('change', this.handleUnitChange);
     this.operationSelect.addEventListener('change', this.handleOperationChange);
     this.executeButton.addEventListener('click', this.handleExecute);
 
@@ -80,12 +86,20 @@ export class SetbackInput {
   }
 
   /**
-   * Show a distance set elsewhere. Does not run the callbacks: the caller
+   * Show a distance set elsewhere, switching the unit to meters. Does not run the callbacks: the caller
    * already holds the value, and echoing it back would loop.
    * @param meters - Distance in meters.
    */
   setDistance(meters: number): void {
-    this.input.value = String(meters);
+    this.show('distance', String(meters));
+  }
+
+  /**
+   * Show an area set elsewhere, switching the unit to square meters. Does
+   * not run the callbacks.
+   */
+  setArea(squareMeters: number): void {
+    this.show('area', String(squareMeters));
   }
 
   /** Show an operation chosen elsewhere. Does not run the callbacks. */
@@ -118,25 +132,41 @@ export class SetbackInput {
   destroy(): void {
     this.input.removeEventListener('input', this.handleInput);
     this.input.removeEventListener('keydown', this.handleKeyDown);
+    this.unitSelect.removeEventListener('change', this.handleUnitChange);
     this.operationSelect.removeEventListener('change', this.handleOperationChange);
     this.executeButton.removeEventListener('click', this.handleExecute);
     this.container.remove();
   }
 
-  private handleInput = (): void => {
-    const distance = this.parseDistance();
-    if (distance !== null) {
-      this.callbacks.onDistanceChange(distance);
+  /** Show a value in its unit, keeping the other unit's value for later. */
+  private show(unit: SetbackUnit, value: string): void {
+    if (unit !== this.unit) {
+      this.values[this.unit] = this.input.value;
+      this.unit = unit;
     }
+    this.unitSelect.value = unit;
+    this.input.value = value;
+    this.input.setAttribute(
+      'aria-label',
+      unit === 'area' ? this.messages.setbackAreaInput : this.messages.setbackDistanceInput
+    );
+  }
+
+  private handleUnitChange = (): void => {
+    const unit = this.unitSelect.value as SetbackUnit;
+    this.show(unit, this.values[unit]);
+    this.handleInput();
+  };
+
+  private handleInput = (): void => {
+    const value = this.parseValue();
+    if (value === null) return;
+    if (this.unit === 'area') this.callbacks.onAreaChange(value);
+    else this.callbacks.onDistanceChange(value);
   };
 
   private handleKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Enter') return;
-
-    const distance = this.parseDistance();
-    if (distance !== null) {
-      this.callbacks.onSubmit(distance);
-    }
+    if (event.key === 'Enter') this.handleExecute();
   };
 
   private handleOperationChange = (): void => {
@@ -144,13 +174,13 @@ export class SetbackInput {
   };
 
   private handleExecute = (): void => {
-    const distance = this.parseDistance();
-    if (distance !== null) {
-      this.callbacks.onSubmit(distance);
-    }
+    const value = this.parseValue();
+    if (value === null) return;
+    if (this.unit === 'area') this.callbacks.onAreaSubmit(value);
+    else this.callbacks.onSubmit(value);
   };
 
-  private parseDistance(): number | null {
+  private parseValue(): number | null {
     const value = Number(this.input.value);
     if (!Number.isFinite(value) || value <= 0) {
       return null;
@@ -184,16 +214,6 @@ export class SetbackInput {
     s.fontSize = '14px';
   }
 
-  private applySelectStyles(): void {
-    const s = this.operationSelect.style;
-    s.height = '44px';
-    s.border = '1px solid #c8c8c8';
-    s.borderRadius = '4px';
-    s.background = '#fff';
-    s.padding = '0 4px';
-    s.fontSize = '14px';
-  }
-
   private applyButtonStyles(): void {
     const s = this.executeButton.style;
     // The toolbar's touch target size, as for the union execute button.
@@ -206,4 +226,23 @@ export class SetbackInput {
     s.cursor = 'pointer';
     s.fontSize = '14px';
   }
+}
+
+function createSelect(label: string, choices: [value: string, text: string][]): HTMLSelectElement {
+  const select = document.createElement('select');
+  select.setAttribute('aria-label', label);
+  for (const [value, text] of choices) {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = text;
+    select.appendChild(option);
+  }
+  const s = select.style;
+  s.height = '44px';
+  s.border = '1px solid #c8c8c8';
+  s.borderRadius = '4px';
+  s.background = '#fff';
+  s.padding = '0 4px';
+  s.fontSize = '14px';
+  return select;
 }

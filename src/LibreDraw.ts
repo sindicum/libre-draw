@@ -411,6 +411,7 @@ export class LibreDraw {
         };
       },
       round: this.round,
+      measureArea: this.measureArea,
     };
 
     this.modeContext = modeContext;
@@ -995,12 +996,12 @@ export class LibreDraw {
 
   /**
    * Split a Polygon or LineString along the line through two points, or a
-   * Polygon at a distance from one of its edges.
+   * Polygon along a line parallel to one of its edges.
    *
    * Same computation as the [`split` mode]: a Polygon is cut where the
    * extended line crosses its outer ring exactly twice, a LineString at its
-   * first crossing. With `{ edge, distance }` a Polygon is cut along the line
-   * {@link setback} uses, and the part along the edge comes first in
+   * first crossing. With `{ edge, distance }` or `{ edge, area }` a Polygon is
+   * cut along the line {@link setback} uses, and the part along the edge comes first in
    * `created`. The two parts get fresh ids and a copy of the original's
    * properties. Recorded as one undoable step and reported with a `'split'`
    * event (`origin: 'api'`); a geometric failure also emits `'splitfailed'`
@@ -1008,13 +1009,14 @@ export class LibreDraw {
    *
    * @param id - The feature to split.
    * @param line - Two positions `[start, end]` defining the split line, or an
-   *   {@link EdgeSplit}: the edge and the distance inward from it in meters.
+   *   {@link EdgeSplit}: the edge, and the distance inward from it in meters or
+   *   the area between the edge and the line in square meters.
    * @returns `{ ok: true, created: [a, b], deleted: [original] }`, or
    *   `{ ok: false, reason }` with `'not-found'`, `'not-splittable'` (a
    *   Point), or a {@link SplitFailReason} (a part that fails validation
    *   is `'invalid-result'`); with an edge, `'not-polygon'`,
-   *   `'invalid-edge'` or `'invalid-distance'` in place of
-   *   `'not-splittable'`. On failure the committed features
+   *   `'invalid-edge'`, `'invalid-distance'`, `'invalid-area'` or
+   *   `'invalid-amount'` in place of `'not-splittable'`. On failure the committed features
    *   stay as they were (a drag in progress is still cancelled).
    *
    * @throws {LibreDrawError} If this instance has been destroyed.
@@ -1028,6 +1030,7 @@ export class LibreDraw {
    * if (result.ok) console.log(result.created.map((f) => f.id)); // two new ids
    *
    * draw.split('def-456', { edge: { index: 2 }, distance: 10 }); // 10 m from edge 2
+   * draw.split('ghi-789', { edge: { index: 2 }, area: 200 }); // 200 m² along edge 2
    * ```
    */
   split(id: string, line: [Position, Position] | EdgeSplit): OperationResult {
@@ -1038,25 +1041,29 @@ export class LibreDraw {
   }
 
   /**
-   * Move one edge of a Polygon inward by a distance in meters.
+   * Move one edge of a Polygon inward, by a distance in meters or by the
+   * area to cut off.
    *
    * Same computation as the [`setback` mode]: the ring is split along the
    * offset line and the band on the edge's side is discarded. The result
    * gets a fresh id and a copy of the original's properties. Recorded as
    * one undoable step and reported with a `'setback'` event
    * (`origin: 'api'`); a geometric failure also emits `'setbackfailed'` as
-   * the mode does. Works without the toolbar: the distance is a parameter,
+   * the mode does. Works without the toolbar: the amount is a parameter,
    * not the input field's value.
    *
    * @param id - The Polygon to set back.
    * @param edge - The edge to move; see {@link EdgeRef}. Only the outer
    *   ring is supported.
-   * @param distanceMeters - Offset distance in meters, greater than zero,
-   *   measured on the ground at a right angle to the edge.
+   * @param amount - Offset distance in meters, greater than zero, measured on
+   *   the ground at a right angle to the edge; or `{ area }`, the area to cut
+   *   off in square meters, measured as {@link getArea} does (a
+   *   `measureArea` function is called repeatedly to find the line).
    * @returns `{ ok: true, created: [result], deleted: [original] }`, or
    *   `{ ok: false, reason }` with `'not-found'`, `'not-polygon'`,
-   *   `'invalid-edge'`, `'invalid-distance'`, `'has-holes'`, or
-   *   `'invalid-result'` (also when the result rounds back to the original
+   *   `'invalid-edge'`, `'invalid-distance'`, `'invalid-area'`,
+   *   `'invalid-amount'`, `'has-holes'`, or `'invalid-result'` (also when no
+   *   line cuts off the area, or the result rounds back to the original
    *   outline). On failure the committed features
    *   stay as they were (a drag in progress is still cancelled).
    *
@@ -1065,12 +1072,13 @@ export class LibreDraw {
    * @example
    * ```ts
    * draw.setback('abc-123', { index: 2 }, 10); // edge 2, 10 m inward
+   * draw.setback('def-456', { index: 2 }, { area: 200 }); // cuts off 200 m²
    * draw.undo();
    * ```
    */
-  setback(id: string, edge: EdgeRef, distanceMeters: number): OperationResult {
+  setback(id: string, edge: EdgeRef, amount: number | { area: number }): OperationResult {
     this.assertNotDestroyed();
-    const result = this.asEdit(() => setbackOperation(this.modeContext, id, edge, distanceMeters));
+    const result = this.asEdit(() => setbackOperation(this.modeContext, id, edge, amount));
     if (result.ok) this.syncAfterExternalChange();
     return result;
   }
@@ -1470,8 +1478,9 @@ export class LibreDraw {
    *
    * This is the value behind the toolbar's distance field, so it also
    * works with `toolbar: false`; with the toolbar, the field shows the new
-   * value. A preview in progress is redrawn with it. The `setback(id, edge,
-   * distanceMeters)` method takes its own distance and is not affected.
+   * value. A preview in progress is redrawn with it. It replaces an area set
+   * by {@link setSetbackArea}. The {@link setback} method takes its own
+   * amount and is not affected.
    *
    * @param meters - Distance in meters, greater than zero.
    * @returns `true` if the distance was set, `false` if `meters` is not a
@@ -1537,8 +1546,9 @@ export class LibreDraw {
   /**
    * Get the distance the setback mode previews and applies.
    *
-   * @returns Distance in meters (10 until changed by
-   *   {@link setSetbackDistance} or the toolbar's distance field).
+   * @returns The last distance set, in meters, also while an area applies in
+   *   its place ({@link getSetbackArea}). 10 until changed by
+   *   {@link setSetbackDistance} or the toolbar's field.
    *
    * @throws {LibreDrawError} If this instance has been destroyed.
    *
@@ -1550,6 +1560,48 @@ export class LibreDraw {
   getSetbackDistance(): number {
     this.assertNotDestroyed();
     return this.setbackDistance;
+  }
+
+  /**
+   * Set the area the setback mode previews and cuts, in place of the distance.
+   *
+   * The area applies until {@link setSetbackDistance} or the toolbar sets a
+   * distance again. It is the value behind the toolbar's field while its
+   * unit is square meters, so it also works with `toolbar: false`. No line is
+   * previewed while the picked edge cannot be moved to cut that area.
+   *
+   * @param squareMeters - Area on the edge's side of the line, in square
+   *   meters, greater than zero; measured as {@link getArea} does.
+   * @returns `true` if the area was set, `false` if `squareMeters` is not a
+   *   finite positive number (nothing changes).
+   *
+   * @throws {LibreDrawError} If this instance has been destroyed.
+   *
+   * @example
+   * ```ts
+   * draw.setSetbackArea(200);
+   * draw.setMode('setback'); // the preview and Enter cut 200 m²
+   * ```
+   */
+  setSetbackArea(squareMeters: number): boolean {
+    this.assertNotDestroyed();
+    if (!Number.isFinite(squareMeters) || squareMeters <= 0) return false;
+    this.toolbar?.setSetbackArea(squareMeters);
+    this.setbackMode.onAreaChange(squareMeters);
+    return true;
+  }
+
+  /**
+   * Get the area the setback mode previews and cuts.
+   *
+   * @returns Area in square meters, or `undefined` while the mode uses the
+   *   distance ({@link getSetbackDistance}).
+   *
+   * @throws {LibreDrawError} If this instance has been destroyed.
+   */
+  getSetbackArea(): number | undefined {
+    this.assertNotDestroyed();
+    return this.setbackMode.area;
   }
 
   /**
@@ -1604,7 +1656,7 @@ export class LibreDraw {
    *
    * In `'setback'` mode the person clicks a polygon, then an edge, and the
    * mode previews the offset. This returns that edge so a UI of your own
-   * can apply it with `setback(id, edge, distanceMeters)`, as the toolbar's
+   * can apply it with `setback(id, edge, amount)`, as the toolbar's
    * execute button does.
    *
    * @returns The picked edge of the selected polygon, or `undefined` when
@@ -2039,6 +2091,12 @@ export class LibreDraw {
           this.setbackDistance = distance;
           this.setbackMode.onDistanceChange(distance);
         },
+        onSetbackAreaExecute: (area) => {
+          this.setbackMode.executeAreaFromUi(area);
+        },
+        onSetbackAreaChange: (area) => {
+          this.setbackMode.onAreaChange(area);
+        },
         onSetbackOperationChange: (operation) => {
           this.setbackMode.operation = operation;
         },
@@ -2309,6 +2367,7 @@ export class LibreDraw {
         feature: cloneFeature(action.resultFeature),
         edgeIndex: action.edgeIndex,
         distance: action.distance,
+        ...(action.area !== undefined && { area: action.area }),
       });
     } else if (action instanceof UnionAction) {
       this.eventBus.emit('union', {

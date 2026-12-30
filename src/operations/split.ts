@@ -1,5 +1,5 @@
 import type { OperationContext } from './OperationContext';
-import type { EdgeRef, EdgeSplit, OperationResult } from '../types/operations';
+import type { EdgeSplit, OperationResult } from '../types/operations';
 import type { SplitFailReason } from '../types/events';
 import type { LibreDrawFeature, Position } from '../types/features';
 import { SplitAction } from '../types/features';
@@ -10,8 +10,8 @@ import { computeEdgeBand } from './edgeBand';
 
 /**
  * Split a Polygon or LineString along the line through `line[0]` and
- * `line[1]`, or a Polygon at a distance from one of its edges, as one
- * history step.
+ * `line[1]`, or a Polygon along a line parallel to one of its edges,
+ * as one history step.
  *
  * A Polygon is cut where the (infinitely extended) line crosses its outer
  * ring exactly twice; a LineString is cut at its first crossing. The two
@@ -37,9 +37,7 @@ export function split(
   id: string,
   line: [Position, Position] | EdgeSplit
 ): OperationResult {
-  return Array.isArray(line)
-    ? splitAlongLine(context, id, line)
-    : splitAtEdge(context, id, line.edge, line.distance);
+  return Array.isArray(line) ? splitAlongLine(context, id, line) : splitAtEdge(context, id, line);
 }
 
 function splitAlongLine(
@@ -68,10 +66,9 @@ function splitAlongLine(
 function splitAtEdge(
   context: OperationContext,
   id: string,
-  edge: EdgeRef,
-  distanceMeters: number
+  { edge, distance, area }: EdgeSplit
 ): OperationResult {
-  const divided = computeEdgeBand(context, id, edge, distanceMeters);
+  const divided = computeEdgeBand(context, id, edge, { distance, area });
   if (divided.type === 'argument') return { ok: false, reason: divided.reason };
   if (divided.type === 'geometry') return fail(context, id, divided.reason);
   return commit(context, divided.original, [divided.band, divided.rest]);

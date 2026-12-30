@@ -22,6 +22,8 @@ export const MESSAGES_EN: Messages = {
   toolbarRedo: 'Redo',
 
   setbackDistanceInput: 'Setback distance in meters',
+  setbackAreaInput: 'Setback area in square meters',
+  setbackUnitInput: 'Unit',
   setbackExecute: 'Apply',
   setbackExecuteLabel: 'Execute setback',
   setbackOperationInput: 'What to do with the band along the edge',
@@ -62,6 +64,8 @@ export const MESSAGES_JA: Messages = {
   toolbarRedo: 'やり直す',
 
   setbackDistanceInput: 'セットバック距離（m）',
+  setbackAreaInput: 'セットバック面積（m²）',
+  setbackUnitInput: '単位',
   setbackExecute: '実行',
   setbackExecuteLabel: 'セットバックを実行',
   setbackOperationInput: '辺側の部分の扱い',
