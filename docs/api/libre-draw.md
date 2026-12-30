@@ -653,6 +653,8 @@ Move one edge of a Polygon inward by a distance in meters.
 
 Same computation as the [`setback` mode](/guide/modes#setback): the ring is split along the offset line and the band on the edge's side is discarded. The result gets a fresh id and a copy of the original's properties. Recorded as **one undoable step** and reported with a [`setback`](/api/events#setback) event (`origin: 'api'`); a geometric failure also emits [`setbackfailed`](/api/events#setbackfailed), as the mode does. Works without the toolbar: the distance is a parameter, not the input field's value.
 
+The distance is measured on the ground at a right angle to the edge, on the GRS80 ellipsoid (the same as WGS84 for this purpose).
+
 **Parameters:**
 
 | Name             | Type                            | Description                                                                                                     |

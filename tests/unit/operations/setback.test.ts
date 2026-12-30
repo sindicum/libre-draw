@@ -2,11 +2,30 @@ import { describe, expect, it } from 'vitest';
 import { setback } from '../../../src/operations/setback';
 import { SetbackAction } from '../../../src/types/features';
 import type { LibreDrawFeature, Position } from '../../../src/types/features';
+import { groundDistance } from '../../helpers/ground';
 import { createContext, makeLine, makeSquare, makeSquareWithHole, ringArea } from './helpers';
 
 function polygonRing(feature: LibreDrawFeature): Position[] {
   if (feature.geometry.type !== 'Polygon') throw new Error('expected polygon');
   return feature.geometry.coordinates[0];
+}
+
+/** A field of about 100 m by 60 m whose edge 0 points `deg` from east. */
+function makeParcel(lat: number, deg: number): LibreDrawFeature {
+  const parcel = makeSquare('parcel');
+  const angle = (deg * Math.PI) / 180;
+  const corners = [
+    [0, 0],
+    [100, 0],
+    [100, 60],
+    [0, 60],
+    [0, 0],
+  ].map(([x, y]): Position => {
+    const east = x * Math.cos(angle) - y * Math.sin(angle);
+    const north = x * Math.sin(angle) + y * Math.cos(angle);
+    return [139.7 + east / (111320 * Math.cos((lat * Math.PI) / 180)), lat + north / 111320];
+  });
+  return { ...parcel, geometry: { type: 'Polygon', coordinates: [corners] } };
 }
 
 describe('setback', () => {
@@ -59,6 +78,31 @@ describe('setback', () => {
       const result = setback(context, 'sq', { ring: 0, index }, 100_000);
       expect(result.ok, `edge ${index}`).toBe(true);
     }
+  });
+
+  // Edge directions in degrees counter-clockwise from east, on the ground.
+  it.each([
+    [35.68, 0],
+    [35.68, 45],
+    [35.68, 90],
+    [43.06, 45],
+    [43.06, 120],
+    [-43.06, 45],
+    [60, 45],
+  ])('leaves the edge the given distance away on the ground (lat %s, edge at %s°)', (lat, deg) => {
+    const parcel = makeParcel(lat, deg);
+    const { context } = createContext([parcel]);
+
+    const result = setback(context, parcel.id, { index: 0 }, 10);
+
+    if (!result.ok) throw new Error('expected success');
+    const [edgeStart, edgeEnd] = polygonRing(parcel);
+    const depths = polygonRing(result.created[0]).map((p) => groundDistance(p, edgeStart, edgeEnd));
+    // The new edge has two vertices, the nearest ones to the old edge. The
+    // tolerance leaves room for rounding, well within an RTK survey's 1-2 cm.
+    const [first, second] = [...depths].sort((a, b) => a - b);
+    expect(Math.abs(first - 10)).toBeLessThan(0.005);
+    expect(Math.abs(second - 10)).toBeLessThan(0.005);
   });
 
   it('returns copies that do not alias the store', () => {

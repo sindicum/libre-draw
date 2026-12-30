@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test';
+import type { LibreDrawFeature, Position } from '../../src';
+import { groundDistance } from '../helpers/ground';
 import {
   type E2EWindow,
   Pointer,
@@ -662,6 +664,43 @@ test('reshape: tapping a polygon and drawing a line into it cuts a notch in its 
     return feature.geometry.coordinates[0].length;
   });
   expect(outerLength).toBe(9);
+});
+
+test('setback: picking a slanted edge and pressing the button moves it by the distance on the ground', async ({
+  page,
+  hasTouch,
+}) => {
+  const pointer = new Pointer(page, hasTouch);
+  await recordEvents(page, ['setback']);
+  await addPolygonFromScreen(page, [
+    [120, 260],
+    [240, 180],
+    [304, 276],
+    [184, 356],
+  ]);
+  await setMode(page, 'setback');
+  await page.getByLabel('Setback distance in meters').fill('500');
+
+  await pointer.tap(212, 268);
+  // The middle of the edge from (120, 260) to (240, 180).
+  await pointer.tap(180, 220);
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as E2EWindow).draw.getSetbackEdge()))
+    .toBeDefined();
+  await page.getByRole('button', { name: 'Execute setback' }).click();
+
+  await expect.poll(async () => (await getEvents(page, 'setback')).length).toBe(1);
+  const [event] = await getEvents<{
+    originalFeature: LibreDrawFeature;
+    feature: LibreDrawFeature;
+    edgeIndex: number;
+  }>(page, 'setback');
+  const ring = (feature: LibreDrawFeature) => (feature.geometry.coordinates as Position[][])[0];
+  const original = ring(event.originalFeature);
+  const depths = ring(event.feature)
+    .map((p) => groundDistance(p, original[event.edgeIndex], original[event.edgeIndex + 1]))
+    .sort((a, b) => a - b);
+  expect(Math.abs(depths[0] - 500)).toBeLessThan(0.5);
 });
 
 test('toolbar: on a short map the buttons that do not fit wrap into a second column, then scroll, and a popup beside them stays visible', async ({

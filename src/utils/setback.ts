@@ -1,6 +1,5 @@
-import destination from '@turf/destination';
-import { point as turfPoint } from '@turf/helpers';
 import type { Position } from '../types/features';
+import { metersPerDegree } from './ellipsoid';
 import { hasNegligibleArea, signedRingArea } from './geometry';
 
 /** Tolerance for screen-space distances (pixels squared) and degree-space edge lengths. */
@@ -111,7 +110,12 @@ export function computeInwardNormal(
 }
 
 /**
- * Offset both endpoints of an edge by a distance (meters) along inward normal.
+ * Move an edge sideways by a distance in meters, measured on the ground at a
+ * right angle to the edge. `inwardNormal` (degree space, see
+ * {@link computeInwardNormal}) only picks the side: a right angle in degrees
+ * is not one on the ground, where a degree of longitude is shorter than a
+ * degree of latitude. Both endpoints move by the same offset, so the result
+ * is parallel to the edge.
  */
 export function computeOffsetLine(
   edgeStart: Position,
@@ -119,15 +123,20 @@ export function computeOffsetLine(
   distanceMeters: number,
   inwardNormal: Position
 ): [Position, Position] {
-  const bearing = (Math.atan2(inwardNormal[0], inwardNormal[1]) * 180) / Math.PI;
-  const distanceKm = distanceMeters / 1000;
+  const scale = metersPerDegree((edgeStart[1] + edgeEnd[1]) / 2);
+  const dX = edgeEnd[0] - edgeStart[0];
+  const dY = edgeEnd[1] - edgeStart[1];
+  const east = dX * scale.lng;
+  const north = dY * scale.lat;
+  const side = dX * inwardNormal[1] - dY * inwardNormal[0] >= 0 ? 1 : -1;
+  const ratio = (side * distanceMeters) / Math.hypot(east, north);
+  const offsetLng = (-north * ratio) / scale.lng;
+  const offsetLat = (east * ratio) / scale.lat;
 
-  const startOffset = destination(turfPoint(edgeStart), distanceKm, bearing, {
-    units: 'kilometers',
-  });
-  const endOffset = destination(turfPoint(edgeEnd), distanceKm, bearing, { units: 'kilometers' });
-
-  return [startOffset.geometry.coordinates as Position, endOffset.geometry.coordinates as Position];
+  return [
+    [edgeStart[0] + offsetLng, edgeStart[1] + offsetLat],
+    [edgeEnd[0] + offsetLng, edgeEnd[1] + offsetLat],
+  ];
 }
 
 /**

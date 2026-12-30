@@ -1040,7 +1040,8 @@ export class LibreDraw {
    * @param id - The Polygon to set back.
    * @param edge - The edge to move; see {@link EdgeRef}. Only the outer
    *   ring is supported.
-   * @param distanceMeters - Offset distance in meters, greater than zero.
+   * @param distanceMeters - Offset distance in meters, greater than zero,
+   *   measured on the ground at a right angle to the edge.
    * @returns `{ ok: true, created: [result], deleted: [original] }`, or
    *   `{ ok: false, reason }` with `'not-found'`, `'not-polygon'`,
    *   `'invalid-edge'`, `'invalid-distance'`, `'has-holes'`, or

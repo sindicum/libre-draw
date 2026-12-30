@@ -47,7 +47,8 @@ are listed on the [Types](/api/types#operation-result-types) and
 
 - **Rotation** happens in Web Mercator around the shape's area-weighted centroid, so a shape
   keeps its on-screen form at any latitude.
-- **Setback distances** are in meters, measured geodesically from the picked edge.
+- **Setback distances** are in meters, measured on the ground at a right angle to the picked
+  edge, on the GRS80 ellipsoid (the same as WGS84 for this purpose).
 - **Areas** from [`getArea()`](/api/libre-draw#getarea-id) are computed on a sphere with the
   mean Earth radius (6,371,008.8 m). Pass `measureArea` for an ellipsoidal or projected
   area.
