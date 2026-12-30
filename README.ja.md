@@ -33,7 +33,7 @@
 - **自己交差の防止** — 不正なポリゴンになる編集は拒否します。外輪と交わる穴や、外輪の外に出る穴も含みます
 - **フレームワーク非依存** — バニラ JS、React、Vue など、どのフレームワークでも使えます
 - **TypeScript** — 型定義を同梱しています
-- **ポリゴンの面積** — `getArea(id)` でポリゴンの面積（穴を差し引いた平方メートル）を取得できます。計算は `measureArea` で差し替えられます
+- **ポリゴンの面積** — `getArea(id)` でポリゴンの面積（穴を差し引いた平方メートル）を取得できます。既定は球体での計算で、`measureArea: 'ellipsoid'` で GRS80 楕円体に、関数を渡すと独自の計算に変えられます
 - **ヘッドレスモード** — ツールバーを無効にして、すべてを API から操作できます
 
 ## クイックスタート
@@ -185,7 +185,7 @@ interface LibreDrawOptions {
   inputMethod?: 'tap' | 'reticle'; // 描画モードでの点の置き方。既定: 'tap'
   coordinatePrecision?: number | false; // 保存する座標の小数点以下の桁数（0〜15）。既定: 8
   topologicalEditing?: boolean; // 隣り合うポリゴンが共有する頂点を一緒に編集する。既定: false
-  measureArea?: (geometry: PolygonGeometry) => number; // getArea() の面積の計算。既定: 球体（@turf/area）
+  measureArea?: 'ellipsoid' | ((geometry: PolygonGeometry) => number); // getArea() の面積の計算。既定: 球体（@turf/area）
 }
 ```
 

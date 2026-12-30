@@ -27,7 +27,7 @@ Two parts of the API make it a contract a program can rely on:
 instance: a call after `destroy()`, a mode name that does not exist, an unsupported
 `locale` in the constructor, an unsupported input method (in the constructor or
 `setInputMethod`), a `coordinatePrecision` that is not an integer from 0 to 15 or `false`,
-or a `measureArea` that is not a function. A `measureArea` function you pass is your code:
+or a `measureArea` that is neither `'ellipsoid'` nor a function. A `measureArea` function you pass is your code:
 what it throws reaches the caller of `getArea` unchanged. Everything about the data you pass (an unknown id, an invalid
 geometry, a line that misses the polygon) comes back in the return value. Argument _types_
 are TypeScript's job: the library does not check them at runtime, and `split(id, undefined)`
@@ -196,9 +196,10 @@ draw.on('selectionchange', showArea);
 draw.on('historychange', showArea);
 ```
 
-The default is a sphere with the mean Earth radius. For an ellipsoidal or projected
-area, pass your own function as the `measureArea` option; `getArea` then returns
-whatever it returns.
+The default is a sphere with the mean Earth radius. For surveyed land, set
+`measureArea: 'ellipsoid'` to measure on the GRS80 ellipsoid, as GIS software does. For a
+projected area, pass your own function as `measureArea`; `getArea` then returns whatever
+it returns.
 
 ## Using it from an AI agent
 
