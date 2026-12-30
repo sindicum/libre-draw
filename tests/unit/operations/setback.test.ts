@@ -10,22 +10,31 @@ function polygonRing(feature: LibreDrawFeature): Position[] {
   return feature.geometry.coordinates[0];
 }
 
-/** A field of about 100 m by 60 m whose edge 0 points `deg` from east. */
-function makeParcel(lat: number, deg: number): LibreDrawFeature {
-  const parcel = makeSquare('parcel');
+interface ParcelShape {
+  at: Position;
+  /** Direction of edge 0 on the ground, in degrees counter-clockwise from east. */
+  deg: number;
+  /** Length of edge 0 in meters. */
+  size?: number;
+  clockwise?: boolean;
+}
+
+/** A rectangle of about `size` by 0.6 `size` meters, inward of its edge 0. */
+function makeParcel({ at, deg, size = 100, clockwise = false }: ParcelShape): LibreDrawFeature {
   const angle = (deg * Math.PI) / 180;
+  const depth = (clockwise ? -0.6 : 0.6) * size;
   const corners = [
     [0, 0],
-    [100, 0],
-    [100, 60],
-    [0, 60],
+    [size, 0],
+    [size, depth],
+    [0, depth],
     [0, 0],
   ].map(([x, y]): Position => {
     const east = x * Math.cos(angle) - y * Math.sin(angle);
     const north = x * Math.sin(angle) + y * Math.cos(angle);
-    return [139.7 + east / (111320 * Math.cos((lat * Math.PI) / 180)), lat + north / 111320];
+    return [at[0] + east / (111320 * Math.cos((at[1] * Math.PI) / 180)), at[1] + north / 111320];
   });
-  return { ...parcel, geometry: { type: 'Polygon', coordinates: [corners] } };
+  return { ...makeSquare('parcel'), geometry: { type: 'Polygon', coordinates: [corners] } };
 }
 
 describe('setback', () => {
@@ -80,29 +89,35 @@ describe('setback', () => {
     }
   });
 
-  // Edge directions in degrees counter-clockwise from east, on the ground.
-  it.each([
-    [35.68, 0],
-    [35.68, 45],
-    [35.68, 90],
-    [43.06, 45],
-    [43.06, 120],
-    [-43.06, 45],
-    [60, 45],
-  ])('leaves the edge the given distance away on the ground (lat %s, edge at %s°)', (lat, deg) => {
-    const parcel = makeParcel(lat, deg);
+  it.each<[string, ParcelShape]>([
+    ['level edge', { at: [139.7, 35.68], deg: 0 }],
+    ['slanted edge', { at: [139.7, 35.68], deg: 45 }],
+    ['vertical edge', { at: [139.7, 35.68], deg: 90 }],
+    ['slanted edge at latitude 43', { at: [139.7, 43.06], deg: 45 }],
+    ['edge pointing back at latitude 43', { at: [139.7, 43.06], deg: 120 }],
+    ['slanted edge at latitude -43', { at: [139.7, -43.06], deg: 45 }],
+    ['slanted edge at latitude 60', { at: [139.7, 60], deg: 45 }],
+    ['near the origin', { at: [0, 0], deg: 45 }],
+    ['far from the origin', { at: [179.9, -80], deg: 45 }],
+    ['1 m parcel', { at: [139.7, 35.68], deg: 45, size: 1 }],
+    ['clockwise ring, level edge', { at: [139.7, 35.68], deg: 0, clockwise: true }],
+    ['clockwise ring, slanted edge', { at: [139.7, 43.06], deg: 45, clockwise: true }],
+    ['clockwise 1 m parcel', { at: [139.7, 35.68], deg: 120, size: 1, clockwise: true }],
+  ])('moves the edge inward by the given distance on the ground (%s)', (_, shape) => {
+    const parcel = makeParcel(shape);
     const { context } = createContext([parcel]);
+    const distance = (shape.size ?? 100) / 10;
 
-    const result = setback(context, parcel.id, { index: 0 }, 10);
+    const result = setback(context, parcel.id, { index: 0 }, distance);
 
-    if (!result.ok) throw new Error('expected success');
+    if (!result.ok) throw new Error(`expected success: ${result.reason}`);
     const [edgeStart, edgeEnd] = polygonRing(parcel);
     const depths = polygonRing(result.created[0]).map((p) => groundDistance(p, edgeStart, edgeEnd));
     // The new edge has two vertices, the nearest ones to the old edge. The
     // tolerance leaves room for rounding, well within an RTK survey's 1-2 cm.
     const [first, second] = [...depths].sort((a, b) => a - b);
-    expect(Math.abs(first - 10)).toBeLessThan(0.005);
-    expect(Math.abs(second - 10)).toBeLessThan(0.005);
+    expect(Math.abs(first - distance)).toBeLessThan(0.005);
+    expect(Math.abs(second - distance)).toBeLessThan(0.005);
   });
 
   it('returns copies that do not alias the store', () => {

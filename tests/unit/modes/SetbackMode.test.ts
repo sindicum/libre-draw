@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ModeContext } from '../../../src/core/ModeContext';
 import { SetbackMode } from '../../../src/modes/SetbackMode';
-import type { LibreDrawFeature } from '../../../src/types/features';
+import type { LibreDrawFeature, Position } from '../../../src/types/features';
 import type { NormalizedInputEvent } from '../../../src/types/input';
+import { groundDistance } from '../../helpers/ground';
 import { attachSelection } from '../../helpers/selection';
 import { createCoordinateRounder } from '../../../src/utils/precision';
 
@@ -338,6 +339,10 @@ describe('SetbackMode', () => {
     mode.onDistanceChange(1000);
 
     expect(harness.mocks.renderPreview).toHaveBeenCalled();
+    // The picked edge runs along the equator from lng 0 to lng 10.
+    const [start, end] = harness.mocks.renderPreview.mock.lastCall![0] as Position[];
+    expect(groundDistance(start, [0, 0], [0.001, 0])).toBeCloseTo(1000, 2);
+    expect(groundDistance(end, [10, 0], [10.001, 0])).toBeCloseTo(1000, 2);
   });
 
   it('should emit setbackfailed(has-holes) for polygon with holes', () => {

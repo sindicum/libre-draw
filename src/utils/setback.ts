@@ -117,7 +117,7 @@ export function computeInwardNormal(
  * degree of latitude. Both endpoints move by the same offset, so the result
  * is parallel to the edge.
  */
-export function computeOffsetLine(
+function computeOffsetLine(
   edgeStart: Position,
   edgeEnd: Position,
   distanceMeters: number,

@@ -52,7 +52,7 @@ are listed on the [Types](/api/types#operation-result-types) and
 - **Areas** from [`getArea()`](/api/libre-draw#getarea-id) are computed on a sphere with the
   mean Earth radius (6,371,008.8 m) by default. For surveyed land, set
   `measureArea: 'ellipsoid'` to measure on the GRS80 ellipsoid; the two differ by up to
-  about 0.7%, depending on the latitude. Pass a function for a projected area.
+  about 0.9%, depending on the latitude. Pass a function for a projected area.
 - **Everything else treats longitude and latitude as plane coordinates.** Split, cut,
   reshape, union, and the self-intersection checks compute in that plane; edges are not
   great circles.

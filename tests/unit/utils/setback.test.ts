@@ -3,7 +3,6 @@ import type { Position } from '../../../src/types/features';
 import {
   computeEdgeOffsetLine,
   computeInwardNormal,
-  computeOffsetLine,
   extendLine,
   findNearestEdge,
 } from '../../../src/utils/setback';
@@ -65,14 +64,6 @@ describe('setback utils', () => {
     // Left edge of CW square should point to +x (inside)
     expect(normal[0]).toBeGreaterThan(0);
     expect(Math.abs(normal[1])).toBeLessThan(1e-8);
-  });
-
-  it('computeOffsetLine should move edge toward inward normal by meters', () => {
-    const [offsetStart, offsetEnd] = computeOffsetLine([0, 0], [0.01, 0], 1000, [0, 1]);
-
-    // Move north from equator by ~1km
-    expect(offsetStart[1]).toBeGreaterThan(0);
-    expect(offsetEnd[1]).toBeGreaterThan(0);
   });
 
   it('extendLine should extend both directions by ratio', () => {
