@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import type { LibreDrawFeature, Position } from '../../src';
+import type { LibreDraw, LibreDrawFeature, Position } from '../../src';
 import { groundDistance } from '../helpers/ground';
 import {
   type E2EWindow,
@@ -768,6 +768,45 @@ test('setback: with square meters chosen, the band cut off has the area typed', 
   expect(Math.abs(total - (await area()) - 1_000_000)).toBeLessThan(10);
 });
 
+test('toolbar: at the bottom with the setback button alone, the whole popup stays on the map', async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    const w = window as unknown as E2EWindow;
+    const LibreDrawClass = w.draw.constructor as typeof LibreDraw;
+    w.draw.destroy();
+    const others = [
+      'drawPoint',
+      'drawLine',
+      'drawPolygon',
+      'drawRectangle',
+      'drawAngledRectangle',
+      'inputMethod',
+      'select',
+      'split',
+      'cut',
+      'reshape',
+      'union',
+      'rotate',
+      'delete',
+      'undo',
+      'redo',
+    ];
+    w.draw = new LibreDrawClass(w.map as never, {
+      toolbar: {
+        position: 'bottom-left',
+        controls: Object.fromEntries(others.map((name) => [name, false])),
+      },
+    });
+    w.draw.setMode('setback');
+  });
+
+  const popup = (await page.locator('.libre-draw-setback-input').boundingBox())!;
+  expect(popup.y).toBeGreaterThanOrEqual(0);
+  expect(popup.y + popup.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  await page.getByRole('button', { name: 'Execute setback' }).click({ trial: true });
+});
+
 test('toolbar: on a short map the buttons that do not fit wrap into a second column, then scroll, and a popup beside them stays visible', async ({
   page,
   hasTouch,
@@ -804,7 +843,8 @@ test('toolbar: on a short map the buttons that do not fit wrap into a second col
     expect(hit).toBe(true);
     const frameRight = (await frameBox()).x + (await frameBox()).width;
     expect(box.x).toBeGreaterThanOrEqual(frameRight);
-    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    const popup = (await page.locator('.libre-draw-setback-input').boundingBox())!;
+    expect(popup.x + popup.width).toBeLessThanOrEqual(page.viewportSize()!.width);
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(height);
     // Leave setback mode so the next step starts from the same state.
@@ -851,6 +891,13 @@ test('toolbar: on a short map the buttons that do not fit wrap into a second col
   expect(corner.hitsToolbar).toBe(false);
   const twoColumns = await frameBox();
   expect(twoColumns.y + twoColumns.height).toBeLessThanOrEqual(500);
+  await checkSetbackPopup(500);
+
+  // The popup also fits beside the two columns on a narrow phone.
+  await page.setViewportSize({ width: 360, height: 500 });
+  await expect
+    .poll(() => page.evaluate(() => document.querySelector('canvas')!.clientWidth))
+    .toBe(360);
   await checkSetbackPopup(500);
 
   // Even two columns do not fit: they stay two and the list scrolls.

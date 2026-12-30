@@ -77,6 +77,13 @@ export function dispatch(draw: DrawApi, tool: string, args: unknown): unknown {
       case 'delete_feature':
         return draw.deleteFeature(String(a.id)) ?? null;
       case 'split':
+        if ((a.line === undefined) === (a.edge === undefined)) {
+          return {
+            ok: false,
+            reason: 'invalid-arguments',
+            message: 'Pass either line, or edge with distanceMeters or areaSquareMeters.',
+          };
+        }
         return draw.split(
           String(a.id),
           a.line === undefined

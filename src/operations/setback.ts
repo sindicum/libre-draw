@@ -38,7 +38,7 @@ export function setback(
     context,
     id,
     edge,
-    typeof amount === 'object' ? amount : { distance: amount ?? Number.NaN }
+    typeof amount === 'object' && amount !== null ? amount : { distance: amount ?? Number.NaN }
   );
   if (divided.type === 'argument') return { ok: false, reason: divided.reason };
   if (divided.type === 'geometry') {
@@ -47,7 +47,7 @@ export function setback(
   }
 
   const { original: current, distance } = divided;
-  const area = typeof amount === 'object' ? amount.area : undefined;
+  const area = typeof amount === 'object' && amount !== null ? amount.area : undefined;
   const validated = tryValidateFeature(divided.rest, context.round);
   if (!validated.valid || sameOutline(validated.feature, current)) {
     return fail(context, id, 'invalid-result');

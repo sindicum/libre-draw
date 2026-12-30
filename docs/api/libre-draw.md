@@ -694,7 +694,7 @@ Split a Polygon or LineString along the line through two points, or a Polygon al
 
 Same computation as the [`split` mode](/guide/modes#split): a Polygon is cut where the extended line crosses its outer ring exactly twice, a LineString at its first crossing. The two parts get fresh ids and a copy of the original's properties. Recorded as **one undoable step** and reported with a [`split`](/api/events#split) event (`origin: 'api'`); a geometric failure also emits [`splitfailed`](/api/events#splitfailed), as the mode does. If the original is selected, the selection is dropped.
 
-With an edge, the line is the one [`setback()`](#setback-id-edge-amount) uses, and `created` holds the part along the edge first, then the rest. This form is for Polygons only.
+With an edge, the line is the one [`setback()`](#setback-id-edge-amount) uses, and `created` holds the part along the edge first, then the rest. This form is for Polygons only. The conditions are those of [`setback()`](#setback-id-edge-amount); a line that does not divide the polygon in two is `'invalid-intersection-count'`.
 
 **Parameters:**
 
@@ -738,6 +738,8 @@ Same computation as the [`setback` mode](/guide/modes#setback): the ring is spli
 The distance is measured on the ground at a right angle to the edge, on the GRS80 ellipsoid (the same as WGS84 for this purpose).
 
 With `{ area }`, the edge moves inward until the band it leaves has that area, measured as [`getArea()`](#getarea-id) does: with the [`measureArea`](/api/types#libredrawoptions) option, if given (a function is called repeatedly to find the line). The event then carries both the area and the distance it came to. An area that no line can cut off, such as the whole polygon, is `'invalid-result'`. The line crosses the whole polygon, so a shape it would cut into more than two parts fails too.
+
+With a distance, the line reaches past each end of the edge by the edge's own length only, and must cross both sides of the polygon within that reach. Where the polygon has widened a lot or leans far to one side, the distance is `'invalid-result'` even if the same line given by area succeeds; so passing the `distance` of an event back can fail.
 
 **Parameters:**
 

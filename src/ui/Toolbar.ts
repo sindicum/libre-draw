@@ -613,10 +613,14 @@ export class Toolbar {
   private positionPopups = (): void => {
     const scrollTop = this.buttonList.scrollTop;
     const height = this.container.clientHeight;
+    const atBottom = this.options.position?.startsWith('bottom') ?? false;
     for (const { row, popup } of this.popupAnchors) {
       if (popup.style.display === 'none') continue;
       const top = row.offsetTop - scrollTop;
-      const maxTop = Math.max(0, height - popup.offsetHeight);
+      // A popup taller than the toolbar grows toward the map: up from the
+      // bottom corners, down from the top ones.
+      const slack = height - popup.offsetHeight;
+      const maxTop = atBottom ? slack : Math.max(0, slack);
       popup.style.top = `${Math.min(Math.max(top, 0), maxTop)}px`;
     }
   };

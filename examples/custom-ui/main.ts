@@ -131,7 +131,13 @@ const applySetbackAmount = () => {
   else draw.setSetbackDistance(amount);
 };
 setbackAmount.addEventListener('input', applySetbackAmount);
-setbackUnit.addEventListener('change', applySetbackAmount);
+setbackUnit.addEventListener('change', () => {
+  // An empty or invalid field would leave the other unit's value in effect.
+  if (parseSetbackAmount(setbackAmount.value) === null) {
+    setbackAmount.value = setbackUnit.value === 'area' ? '100' : String(draw.getSetbackDistance());
+  }
+  applySetbackAmount();
+});
 
 const setbackOperation = $<HTMLSelectElement>('setback-operation');
 setbackOperation.value = draw.getSetbackOperation();

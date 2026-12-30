@@ -97,10 +97,11 @@ export interface SplitFailedEvent {
  * - `has-holes`: the target Polygon has an inner ring, or the edge is not
  *   on the outer ring
  * - `invalid-result`: the offset line cannot be built, it does not divide the
- *   polygon in two (the distance reaches past the opposite side, or no line
- *   leaves the given area), the
- *   remaining part failed validation, or it rounds back to the original
- *   outline (a distance below the coordinate precision)
+ *   polygon in two (the distance reaches past the opposite side; the line,
+ *   which reaches past each end of the edge by the edge's own length, does
+ *   not cross both sides of the polygon; or no line cuts off the given
+ *   area), the remaining part failed validation, or it rounds back to the
+ *   original outline (a distance below the coordinate precision)
  *
  * A minor version may add values (removing one is a breaking change), so
  * the type also accepts any other string: handle values you do not know.

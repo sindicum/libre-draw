@@ -3,6 +3,8 @@ import { LibreDraw } from '../../src/LibreDraw';
 import { LibreDrawError } from '../../src/core/errors';
 import { SOURCE_IDS } from '../../src/rendering/layers';
 import type { HistoryChangeEvent } from '../../src/types/events';
+import type { Position } from '../../src/types/features';
+import { sphericalArea } from '../../src/utils/area';
 import { FakeMap } from './helpers/fakeMap';
 
 // Contracts of docs/api/libre-draw.md (canUndo / canRedo, setSetbackDistance /
@@ -410,7 +412,11 @@ describe('setback distance for a custom UI', () => {
     expect(preview()).toHaveLength(0);
     draw.setSetbackArea(total / 4);
     expect(preview()).toHaveLength(1);
+    // The edge runs along a parallel, so the line has one latitude.
+    const lineLat = (preview()[0].geometry as GeoJSON.LineString).coordinates[0][1];
     pressEnter(map);
+    const ring = (draw.getFeatures()[0].geometry.coordinates as Position[][])[0];
+    expect(Math.min(...ring.map(([, lat]) => lat))).toBeCloseTo(lineLat, 7);
     expect(draw.getArea(draw.getFeatures()[0].id)! / total).toBeCloseTo(0.75, 6);
 
     draw.undo();
@@ -423,6 +429,31 @@ describe('setback distance for a custom UI', () => {
     pick();
     pressEnter(map);
     expect(setbacks[2]).toEqual({ area: undefined, distance: 25 });
+    draw.undo();
+
+    draw.setSetbackArea(total / 4);
+    draw.setSetbackOperation('split');
+    pick();
+    pressEnter(map);
+    const areas = draw.getFeatures().map((f) => draw.getArea(f.id)! / total);
+    expect(areas).toHaveLength(2);
+    expect(Math.min(...areas)).toBeCloseTo(0.25, 6);
+
+    draw.destroy();
+  });
+
+  it('cuts the area getArea() reports, also with a measureArea of its own', () => {
+    const draw = new LibreDraw(new FakeMap().asMap(), {
+      toolbar: false,
+      measureArea: (geometry) => sphericalArea(geometry) * 3,
+    });
+    draw.addFeatures([square('sq')]);
+    const area = draw.getArea('sq')! / 5;
+
+    const result = draw.split('sq', { edge: { index: 0 }, area });
+
+    if (!result.ok) throw new Error(result.reason);
+    expect(draw.getArea(result.created[0].id)! / area).toBeCloseTo(1, 6);
 
     draw.destroy();
   });
@@ -454,6 +485,30 @@ describe('setback distance for a custom UI', () => {
     chooseUnit('distance');
     expect(field.value).toBe('30');
     expect(draw.getSetbackArea()).toBeUndefined();
+
+    // So does a value typed into the field.
+    field.value = '35';
+    field.dispatchEvent(new Event('input'));
+    chooseUnit('area');
+    chooseUnit('distance');
+    expect(field.value).toBe('35');
+    expect(draw.getSetbackDistance()).toBe(35);
+    draw.setSetbackDistance(30);
+
+    // An emptied field is not kept: the unit shown is always the one that applies.
+    const clear = () => {
+      field.value = '';
+      field.dispatchEvent(new Event('input'));
+    };
+    clear();
+    chooseUnit('area');
+    clear();
+    chooseUnit('distance');
+    expect(field.value).toBe('30');
+    expect(draw.getSetbackArea()).toBeUndefined();
+    chooseUnit('area');
+    expect(field.value).toBe('250');
+    expect(draw.getSetbackArea()).toBe(250);
 
     chooseUnit('area');
     const total = draw.getArea('sq')!;

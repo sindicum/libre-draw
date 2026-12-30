@@ -165,6 +165,22 @@ describe('an area that cannot be cut', () => {
     }
   });
 
+  it('lets what measureArea throws reach the caller, changing nothing', () => {
+    const error = new Error('boom');
+    const { context, features, push, emit } = createContext([rectangle]);
+    const failing = {
+      ...context,
+      measureArea: () => {
+        throw error;
+      },
+    };
+    expect(() => setback(failing, 'p', { index: 0 }, { area: 100 })).toThrow(error);
+    expect(() => split(failing, 'p', { edge: { index: 0 }, area: 100 })).toThrow(error);
+    expect([...features.values()]).toEqual([rectangle]);
+    expect(push).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
   it.each<[string, object]>([
     ['invalid-area', { area: 0 }],
     ['invalid-area', { area: -1 }],

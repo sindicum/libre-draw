@@ -116,6 +116,19 @@ describe('dispatch', () => {
     });
   });
 
+  it.each([{}, { line: [], edge: { index: 0 }, distanceMeters: 10 }])(
+    'tells the agent which arguments split takes when given %o',
+    (args) => {
+      const draw = fakeDraw();
+      expect(dispatch(draw, 'split', { id: 'a', ...args })).toEqual({
+        ok: false,
+        reason: 'invalid-arguments',
+        message: 'Pass either line, or edge with distanceMeters or areaSquareMeters.',
+      });
+      expect(draw.split).not.toHaveBeenCalled();
+    }
+  );
+
   it('turns a thrown LibreDrawError (instance misuse) into dispatch-error with its message', () => {
     const draw = fakeDraw();
     draw.undo.mockImplementation(() => {

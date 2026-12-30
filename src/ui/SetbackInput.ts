@@ -29,7 +29,7 @@ export class SetbackInput {
   private callbacks: SetbackInputCallbacks;
   private messages: Messages;
   private unit: SetbackUnit = 'distance';
-  /** The last value of the unit that is not shown. */
+  /** The last valid value of each unit. */
   private values: Record<SetbackUnit, string> = {
     distance: String(DEFAULT_DISTANCE_METERS),
     area: String(DEFAULT_AREA_SQUARE_METERS),
@@ -67,10 +67,9 @@ export class SetbackInput {
     this.applyButtonStyles();
     addHover(this.executeButton);
 
-    this.container.appendChild(this.input);
-    this.container.appendChild(this.unitSelect);
-    this.container.appendChild(this.operationSelect);
-    this.container.appendChild(this.executeButton);
+    // Two rows, so that the popup fits beside a two-column toolbar on a phone.
+    this.container.appendChild(createRow(this.input, this.unitSelect));
+    this.container.appendChild(createRow(this.operationSelect, this.executeButton));
 
     this.input.addEventListener('input', this.handleInput);
     this.input.addEventListener('keydown', this.handleKeyDown);
@@ -138,12 +137,10 @@ export class SetbackInput {
     this.container.remove();
   }
 
-  /** Show a value in its unit, keeping the other unit's value for later. */
+  /** Show a valid value in its unit. */
   private show(unit: SetbackUnit, value: string): void {
-    if (unit !== this.unit) {
-      this.values[this.unit] = this.input.value;
-      this.unit = unit;
-    }
+    this.unit = unit;
+    this.values[unit] = value;
     this.unitSelect.value = unit;
     this.input.value = value;
     this.input.setAttribute(
@@ -161,6 +158,7 @@ export class SetbackInput {
   private handleInput = (): void => {
     const value = this.parseValue();
     if (value === null) return;
+    this.values[this.unit] = this.input.value;
     if (this.unit === 'area') this.callbacks.onAreaChange(value);
     else this.callbacks.onDistanceChange(value);
   };
@@ -193,7 +191,7 @@ export class SetbackInput {
     s.position = 'absolute';
     s.top = '0';
     s.display = 'inline-flex';
-    s.alignItems = 'center';
+    s.flexDirection = 'column';
     s.gap = '6px';
     s.padding = '4px 6px';
     s.background = 'rgba(255, 255, 255, 0.95)';
@@ -226,6 +224,17 @@ export class SetbackInput {
     s.cursor = 'pointer';
     s.fontSize = '14px';
   }
+}
+
+function createRow(...children: HTMLElement[]): HTMLDivElement {
+  const row = document.createElement('div');
+  row.style.display = 'flex';
+  row.style.gap = '6px';
+  for (const child of children) {
+    child.style.flexGrow = '1';
+    row.appendChild(child);
+  }
+  return row;
 }
 
 function createSelect(label: string, choices: [value: string, text: string][]): HTMLSelectElement {
