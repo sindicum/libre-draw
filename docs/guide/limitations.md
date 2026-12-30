@@ -50,8 +50,9 @@ are listed on the [Types](/api/types#operation-result-types) and
 - **Setback distances** are in meters, measured on the ground at a right angle to the picked
   edge, on the GRS80 ellipsoid (the same as WGS84 for this purpose).
 - **Areas** from [`getArea()`](/api/libre-draw#getarea-id) are computed on a sphere with the
-  mean Earth radius (6,371,008.8 m). Pass `measureArea` for an ellipsoidal or projected
-  area.
+  mean Earth radius (6,371,008.8 m) by default. For surveyed land, set
+  `measureArea: 'ellipsoid'` to measure on the GRS80 ellipsoid; the two differ by up to
+  about 0.7%, depending on the latitude. Pass a function for a projected area.
 - **Everything else treats longitude and latitude as plane coordinates.** Split, cut,
   reshape, union, and the self-intersection checks compute in that plane; edges are not
   great circles.

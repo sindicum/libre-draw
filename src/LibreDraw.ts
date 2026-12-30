@@ -69,7 +69,7 @@ import { Toolbar } from './ui/Toolbar';
 import { ReticleOverlay } from './ui/ReticleOverlay';
 import { getBuiltinMessages, isBuiltinLocale, resolveMessages } from './ui/messages';
 import { cloneFeature } from './utils/featureSnapshot';
-import { type AreaMeasure, featureArea, sphericalArea } from './utils/area';
+import { type AreaMeasure, ellipsoidalArea, featureArea, sphericalArea } from './utils/area';
 import {
   MAX_COORDINATE_PRECISION,
   createCoordinateRounder,
@@ -310,12 +310,13 @@ export class LibreDraw {
     this.round = createCoordinateRounder(precision);
     this.topologicalEditing = options.topologicalEditing === true;
 
-    if (options.measureArea !== undefined && typeof options.measureArea !== 'function') {
+    const { measureArea = sphericalArea } = options;
+    if (measureArea !== 'ellipsoid' && typeof measureArea !== 'function') {
       throw new LibreDrawError(
-        `Unsupported measureArea: ${String(options.measureArea)}. Use a function.`
+        `Unsupported measureArea: ${String(measureArea)}. Use 'ellipsoid' or a function.`
       );
     }
-    this.measureArea = options.measureArea ?? sphericalArea;
+    this.measureArea = measureArea === 'ellipsoid' ? ellipsoidalArea : measureArea;
 
     // Rendering
     this.sourceManager = new SourceManager(map);
@@ -868,8 +869,8 @@ export class LibreDraw {
    * Get the area of a stored polygon in square meters, holes subtracted.
    *
    * The area is computed from the stored coordinates, on a sphere with the
-   * mean Earth radius (`@turf/area`) unless the `measureArea` option
-   * supplies another calculation. Committed shapes are rounded to
+   * mean Earth radius (`@turf/area`) unless the `measureArea` option selects
+   * the GRS80 ellipsoid or supplies another calculation. Committed shapes are rounded to
    * `coordinatePrecision`; during a drag or a rotate preview the store holds
    * the uncommitted shape on screen, which is rounded only when it is
    * committed, so the area is that of the unrounded shape. Nothing is

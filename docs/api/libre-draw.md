@@ -101,11 +101,14 @@ const draw = new LibreDraw(map, { topologicalEditing: true });
 ```
 
 ```ts
-// Compute getArea() with your own function (for example on an ellipsoid)
-const draw = new LibreDraw(map, { measureArea: (geometry) => ellipsoidalArea(geometry) });
+// Measure getArea() on the GRS80 ellipsoid instead of a sphere
+const draw = new LibreDraw(map, { measureArea: 'ellipsoid' });
+
+// Compute getArea() with your own function (for example in a projected coordinate system)
+const draw = new LibreDraw(map, { measureArea: (geometry) => projectedArea(geometry) });
 ```
 
-**Throws:** [`LibreDrawError`](/api/types#libredrawerror) if `options.locale` is not `'en'` or `'ja'`, if `options.inputMethod` is not `'tap'` or `'reticle'`, if `options.coordinatePrecision` is not an integer from `0` to `15` or `false`, or if `options.measureArea` is given and is not a function.
+**Throws:** [`LibreDrawError`](/api/types#libredrawerror) if `options.locale` is not `'en'` or `'ja'`, if `options.inputMethod` is not `'tap'` or `'reticle'`, if `options.coordinatePrecision` is not an integer from `0` to `15` or `false`, or if `options.measureArea` is given and is neither `'ellipsoid'` nor a function.
 
 ---
 
@@ -501,7 +504,7 @@ if (feature) {
 
 Get the area of a stored polygon in square meters, with its holes subtracted.
 
-The area is computed from the stored coordinates on a sphere with the mean Earth radius (6,371,008.8 m, [`@turf/area`](https://turfjs.org/docs/api/area)), unless the [`measureArea`](/api/types#libredrawoptions) option supplies another calculation. Committed shapes are rounded to [`coordinatePrecision`](/api/types#libredrawoptions); during a drag or a rotate preview, the area is that of the uncommitted shape on screen, which is rounded when it is committed. Nothing is cached: call it again after a change. To keep a display up to date, call it from [`selectionchange`](/api/events#selectionchange) and [`historychange`](/api/events#historychange); see [Showing the area of a polygon](/guide/programmatic-api#showing-the-area-of-a-polygon).
+The area is computed from the stored coordinates on a sphere with the mean Earth radius (6,371,008.8 m, [`@turf/area`](https://turfjs.org/docs/api/area)), unless the [`measureArea`](/api/types#libredrawoptions) option selects the GRS80 ellipsoid (`'ellipsoid'`) or supplies another calculation. Committed shapes are rounded to [`coordinatePrecision`](/api/types#libredrawoptions); during a drag or a rotate preview, the area is that of the uncommitted shape on screen, which is rounded when it is committed. Nothing is cached: call it again after a change. To keep a display up to date, call it from [`selectionchange`](/api/events#selectionchange) and [`historychange`](/api/events#historychange); see [Showing the area of a polygon](/guide/programmatic-api#showing-the-area-of-a-polygon).
 
 **Parameters:**
 

@@ -33,7 +33,7 @@ A point, line, and polygon drawing and editing library for [MapLibre GL JS](http
 - **Self-intersection prevention** — Invalid polygon geometries are rejected during editing, including holes that would cross or leave the outer ring
 - **Framework-agnostic** — Works with vanilla JS, React, Vue, or any framework
 - **TypeScript** — Full type definitions included
-- **Polygon area** — `getArea(id)` returns a polygon's area in square meters (holes subtracted); swap in your own calculation with `measureArea`
+- **Polygon area** — `getArea(id)` returns a polygon's area in square meters (holes subtracted); on a sphere by default, on the GRS80 ellipsoid with `measureArea: 'ellipsoid'`, or with your own function
 - **Headless mode** — Disable the toolbar and drive everything via API
 
 ## Quick Start
@@ -185,7 +185,7 @@ interface LibreDrawOptions {
   inputMethod?: 'tap' | 'reticle'; // How drawing modes take a point. Default: 'tap'
   coordinatePrecision?: number | false; // Decimal places of stored coordinates (0–15). Default: 8
   topologicalEditing?: boolean; // Edit vertices shared by adjacent polygons together. Default: false
-  measureArea?: (geometry: PolygonGeometry) => number; // Area calculation for getArea(). Default: sphere (@turf/area)
+  measureArea?: 'ellipsoid' | ((geometry: PolygonGeometry) => number); // Area calculation for getArea(). Default: sphere (@turf/area)
 }
 ```
 
