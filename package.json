@@ -79,5 +79,10 @@
   "homepage": "https://sindicum.github.io/libre-draw/",
   "bugs": {
     "url": "https://github.com/sindicum/libre-draw/issues"
+  },
+  "overrides": {
+    "vitepress": {
+      "vite": "$vite"
+    }
   }
 }
