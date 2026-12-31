@@ -34,9 +34,10 @@ test-results/
 .agents
 .devcontainer
 .steering
-agent-docs
-CLAUDE.md
+CLAUDE.local.md
 AGENTS.md
 MEMO.md
 prompt.md
 PLAN.md
+archive-agent-docs/
+agent-docs/ideas
