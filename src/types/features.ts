@@ -202,17 +202,21 @@ export class SetbackAction implements Action {
   public readonly edgeIndex: number;
   /** Setback distance in meters, so a redo can report it. */
   public readonly distance: number;
+  /** The area asked for, when the setback was given by area. */
+  public readonly area: number | undefined;
 
   constructor(
     originalFeature: LibreDrawFeature,
     resultFeature: LibreDrawFeature,
     edgeIndex = -1,
-    distance = 0
+    distance = 0,
+    area?: number
   ) {
     this.originalFeature = cloneFeature(originalFeature);
     this.resultFeature = cloneFeature(resultFeature);
     this.edgeIndex = edgeIndex;
     this.distance = distance;
+    this.area = area;
   }
 
   apply(store: FeatureStoreInterface): void {

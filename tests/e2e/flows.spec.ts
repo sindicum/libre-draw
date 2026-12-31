@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import type { LibreDrawFeature, Position } from '../../src';
+import type { LibreDraw, LibreDrawFeature, Position } from '../../src';
 import { groundDistance } from '../helpers/ground';
 import {
   type E2EWindow,
@@ -703,6 +703,110 @@ test('setback: picking a slanted edge and pressing the button moves it by the di
   expect(Math.abs(depths[0] - 500)).toBeLessThan(0.5);
 });
 
+test('setback: choosing split in the popup keeps both parts, and undo restores the polygon', async ({
+  page,
+  hasTouch,
+}) => {
+  const pointer = new Pointer(page, hasTouch);
+  await recordEvents(page, ['split', 'setback']);
+  await addPolygonFromScreen(page, [
+    [120, 260],
+    [240, 180],
+    [304, 276],
+    [184, 356],
+  ]);
+  await setMode(page, 'setback');
+  await page.getByLabel('Setback distance in meters').fill('500');
+  await page.getByLabel('What to do with the band along the edge').selectOption('Split');
+
+  await pointer.tap(212, 268);
+  // The middle of the edge from (120, 260) to (240, 180).
+  await pointer.tap(180, 220);
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as E2EWindow).draw.getSetbackEdge()))
+    .toBeDefined();
+  await page.getByRole('button', { name: 'Execute setback' }).click();
+
+  await expect.poll(() => featureCount(page)).toBe(2);
+  expect(await getEvents(page, 'split')).toHaveLength(1);
+  expect(await getEvents(page, 'setback')).toHaveLength(0);
+
+  await page.locator('[data-libre-draw-button="undo"]').click();
+  await expect.poll(() => featureCount(page)).toBe(1);
+});
+
+test('setback: with square meters chosen, the band cut off has the area typed', async ({
+  page,
+  hasTouch,
+}) => {
+  const pointer = new Pointer(page, hasTouch);
+  await addPolygonFromScreen(page, [
+    [120, 260],
+    [240, 180],
+    [304, 276],
+    [184, 356],
+  ]);
+  const area = () =>
+    page.evaluate(() => {
+      const { draw } = window as unknown as E2EWindow;
+      return draw.getArea(draw.getFeatures()[0].id)!;
+    });
+  const total = await area();
+  await setMode(page, 'setback');
+  await page.getByLabel('Unit').selectOption('m²');
+  await page.getByLabel('Setback area in square meters').fill('1000000');
+
+  await pointer.tap(212, 268);
+  // The middle of the edge from (120, 260) to (240, 180).
+  await pointer.tap(180, 220);
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as E2EWindow).draw.getSetbackEdge()))
+    .toBeDefined();
+  await page.getByRole('button', { name: 'Execute setback' }).click();
+
+  await expect.poll(area).toBeLessThan(total);
+  expect(Math.abs(total - (await area()) - 1_000_000)).toBeLessThan(10);
+});
+
+test('toolbar: at the bottom with the setback button alone, the whole popup stays on the map', async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    const w = window as unknown as E2EWindow;
+    const LibreDrawClass = w.draw.constructor as typeof LibreDraw;
+    w.draw.destroy();
+    const others = [
+      'drawPoint',
+      'drawLine',
+      'drawPolygon',
+      'drawRectangle',
+      'drawAngledRectangle',
+      'inputMethod',
+      'select',
+      'split',
+      'cut',
+      'reshape',
+      'union',
+      'rotate',
+      'delete',
+      'undo',
+      'redo',
+    ];
+    w.draw = new LibreDrawClass(w.map as never, {
+      toolbar: {
+        position: 'bottom-left',
+        controls: Object.fromEntries(others.map((name) => [name, false])),
+      },
+    });
+    w.draw.setMode('setback');
+  });
+
+  const popup = (await page.locator('.libre-draw-setback-input').boundingBox())!;
+  expect(popup.y).toBeGreaterThanOrEqual(0);
+  expect(popup.y + popup.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  await page.getByRole('button', { name: 'Execute setback' }).click({ trial: true });
+});
+
 test('toolbar: on a short map the buttons that do not fit wrap into a second column, then scroll, and a popup beside them stays visible', async ({
   page,
   hasTouch,
@@ -739,7 +843,8 @@ test('toolbar: on a short map the buttons that do not fit wrap into a second col
     expect(hit).toBe(true);
     const frameRight = (await frameBox()).x + (await frameBox()).width;
     expect(box.x).toBeGreaterThanOrEqual(frameRight);
-    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    const popup = (await page.locator('.libre-draw-setback-input').boundingBox())!;
+    expect(popup.x + popup.width).toBeLessThanOrEqual(page.viewportSize()!.width);
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(height);
     // Leave setback mode so the next step starts from the same state.
@@ -786,6 +891,13 @@ test('toolbar: on a short map the buttons that do not fit wrap into a second col
   expect(corner.hitsToolbar).toBe(false);
   const twoColumns = await frameBox();
   expect(twoColumns.y + twoColumns.height).toBeLessThanOrEqual(500);
+  await checkSetbackPopup(500);
+
+  // The popup also fits beside the two columns on a narrow phone.
+  await page.setViewportSize({ width: 360, height: 500 });
+  await expect
+    .poll(() => page.evaluate(() => document.querySelector('canvas')!.clientWidth))
+    .toBe(360);
   await checkSetbackPopup(500);
 
   // Even two columns do not fit: they stay two and the list scrolls.

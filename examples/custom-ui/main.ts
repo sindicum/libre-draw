@@ -7,8 +7,8 @@ import * as maplibregl from 'maplibre-gl';
 import type { StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { DEFAULT_LAYERS, LibreDraw } from '../../src';
-import type { ModeName } from '../../src';
-import { deriveUiState, parseSetbackDistance } from './state';
+import type { ModeName, SetbackOperation } from '../../src';
+import { deriveUiState, parseSetbackAmount } from './state';
 
 const osmStyle: StyleSpecification = {
   version: 8,
@@ -119,19 +119,37 @@ $('union-execute').addEventListener('click', () => {
   if (!result.ok) log(`union failed: ${result.reason}`);
 });
 
-const setbackDistance = $<HTMLInputElement>('setback-distance');
-setbackDistance.value = String(draw.getSetbackDistance());
+const setbackAmount = $<HTMLInputElement>('setback-amount');
+const setbackUnit = $<HTMLSelectElement>('setback-unit');
+setbackAmount.value = String(draw.getSetbackDistance());
 // The mode's preview follows this value, as it follows the toolbar's field.
 // An invalid value is kept out, so the preview stays at the last accepted one.
-setbackDistance.addEventListener('input', () => {
-  const meters = parseSetbackDistance(setbackDistance.value);
-  if (meters !== null) draw.setSetbackDistance(meters);
+const applySetbackAmount = () => {
+  const amount = parseSetbackAmount(setbackAmount.value);
+  if (amount === null) return;
+  if (setbackUnit.value === 'area') draw.setSetbackArea(amount);
+  else draw.setSetbackDistance(amount);
+};
+setbackAmount.addEventListener('input', applySetbackAmount);
+setbackUnit.addEventListener('change', () => {
+  // An empty or invalid field would leave the other unit's value in effect.
+  if (parseSetbackAmount(setbackAmount.value) === null) {
+    setbackAmount.value = setbackUnit.value === 'area' ? '100' : String(draw.getSetbackDistance());
+  }
+  applySetbackAmount();
 });
 
-// Like the toolbar's execute button: apply the distance to the edge the
+const setbackOperation = $<HTMLSelectElement>('setback-operation');
+setbackOperation.value = draw.getSetbackOperation();
+// Enter in the mode follows this choice too.
+setbackOperation.addEventListener('change', () => {
+  draw.setSetbackOperation(setbackOperation.value as SetbackOperation);
+});
+
+// Like the toolbar's execute button: apply the amount to the edge the
 // person picked on the map (polygon, then edge). The field is re-read here:
 // an empty or invalid field must not execute with the previously accepted
-// distance.
+// amount.
 $('setback-execute').addEventListener('click', () => {
   const [id] = draw.getSelectedFeatureIds();
   const edge = draw.getSetbackEdge();
@@ -139,13 +157,18 @@ $('setback-execute').addEventListener('click', () => {
     log('setback: click a polygon, then one of its edges');
     return;
   }
-  const meters = parseSetbackDistance(setbackDistance.value);
-  if (meters === null) {
-    log('setback: enter a distance greater than zero');
+  const amount = parseSetbackAmount(setbackAmount.value);
+  if (amount === null) {
+    log('setback: enter a distance or area greater than zero');
     return;
   }
-  const result = draw.setback(id, edge, meters);
-  if (!result.ok) log(`setback failed: ${result.reason}`);
+  const operation = draw.getSetbackOperation();
+  const byArea = setbackUnit.value === 'area';
+  const result =
+    operation === 'split'
+      ? draw.split(id, byArea ? { edge, area: amount } : { edge, distance: amount })
+      : draw.setback(id, edge, byArea ? { area: amount } : amount);
+  if (!result.ok) log(`${operation} failed: ${result.reason}`);
 });
 
 // `rotate()` commits at once; the toolbar's live preview of the angle has no

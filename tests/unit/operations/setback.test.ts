@@ -155,7 +155,7 @@ describe('setback', () => {
       expect(emit).not.toHaveBeenCalled();
     });
 
-    it.each([0, -5, Number.NaN, Number.POSITIVE_INFINITY])(
+    it.each([0, -5, Number.NaN, Number.POSITIVE_INFINITY, null as never])(
       'rejects distance %s as invalid-distance',
       (distance) => {
         const { context, push, emit } = createContext([makeSquare('sq')]);

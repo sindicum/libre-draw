@@ -30,12 +30,12 @@ export interface UiState {
 }
 
 /**
- * The distance typed into the setback field, or `null` when it is not a
- * finite positive number: the same rule as `setSetbackDistance()`, applied
+ * The distance or area typed into the setback field, or `null` when it is not a
+ * finite positive number: the same rule as `setSetbackDistance()` and `setSetbackArea()`, applied
  * before executing so an empty or invalid field never falls back to the
- * last accepted distance.
+ * last accepted amount.
  */
-export function parseSetbackDistance(value: string): number | null {
+export function parseSetbackAmount(value: string): number | null {
   if (value.trim() === '') return null;
   const meters = Number(value);
   return Number.isFinite(meters) && meters > 0 ? meters : null;

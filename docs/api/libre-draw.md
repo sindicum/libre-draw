@@ -244,13 +244,13 @@ Get whether topological editing is on.
 
 ## Setback Mode State
 
-What the [`setback` mode](/guide/modes#setback-mode) previews when the person picks an edge on the map: the distance, which is the value behind the toolbar's distance field and so exists with `toolbar: false` too, and the picked edge. A UI of your own applies them with [`setback(id, edge, distanceMeters)`](#setback-id-edge-distancemeters), as the toolbar's execute button does; that method takes its own arguments and does not read them by itself.
+What the [`setback` mode](/guide/modes#setback-mode) previews when the person picks an edge on the map: the distance or area, which is the value behind the toolbar's field and so exists with `toolbar: false` too, and the picked edge. A UI of your own applies them with [`setback(id, edge, amount)`](#setback-id-edge-amount), as the toolbar's execute button does; that method takes its own arguments and does not read them by itself. The mode can also split the polygon at the previewed line instead of discarding the band along the edge: see [`setSetbackOperation()`](#setsetbackoperation-operation).
 
 ### `setSetbackDistance(meters)`
 
 Set the setback mode's distance.
 
-With the toolbar, the distance field shows the new value. A preview in progress is redrawn with it.
+With the toolbar, the field shows the new value in meters. A preview in progress is redrawn with it. The distance replaces an area set by [`setSetbackArea()`](#setsetbackarea-squaremeters).
 
 **Parameters:**
 
@@ -276,7 +276,78 @@ draw.setMode('setback'); // the preview and Enter use 25 m
 
 Get the setback mode's distance.
 
-**Returns:** `number` — Distance in meters. `10` until changed by `setSetbackDistance()` or the toolbar's distance field.
+**Returns:** `number` — Distance in meters. `10` until changed by `setSetbackDistance()` or the toolbar's field. While an area applies ([`getSetbackArea()`](#getsetbackarea)), it is the last distance set.
+
+**Throws:** [`LibreDrawError`](/api/types#libredrawerror) if this instance has been destroyed.
+
+---
+
+### `setSetbackArea(squareMeters)`
+
+Set the area the setback mode previews and cuts, in place of the distance.
+
+The area applies until `setSetbackDistance()` or the toolbar sets a distance again. With the toolbar, the field shows it in square meters. A preview in progress is redrawn; no line is shown while the picked edge cannot be moved to cut that area.
+
+**Parameters:**
+
+| Name           | Type     | Description                                                                                                          |
+| -------------- | -------- | -------------------------------------------------------------------------------------------------------------------- |
+| `squareMeters` | `number` | Area on the edge's side of the line in square meters, greater than zero, measured as [`getArea()`](#getarea-id) does |
+
+**Returns:** `boolean` — `true` if the area was set, `false` if `squareMeters` is not a finite positive number (nothing changes).
+
+**Throws:** [`LibreDrawError`](/api/types#libredrawerror) if this instance has been destroyed.
+
+**Example:**
+
+```ts
+draw.setSetbackArea(200);
+draw.setMode('setback'); // the preview and Enter cut 200 m²
+```
+
+---
+
+### `getSetbackArea()`
+
+Get the area the setback mode previews and cuts.
+
+**Returns:** `number | undefined` — Area in square meters, or `undefined` while the mode uses the distance.
+
+**Throws:** [`LibreDrawError`](/api/types#libredrawerror) if this instance has been destroyed.
+
+---
+
+### `setSetbackOperation(operation)`
+
+Choose what the setback mode does at the line it previews.
+
+- `'setback'` (default): discards the band along the edge, as [`setback()`](#setback-id-edge-amount) does.
+- `'split'`: keeps both parts, as [`split()`](#split-id-line) does with an edge. The mode then emits [`split`](/api/events#split) / [`splitfailed`](/api/events#splitfailed) instead of `setback` / `setbackfailed`.
+
+With the toolbar, the setback popup shows the new choice.
+
+**Parameters:**
+
+| Name        | Type                                              | Description              |
+| ----------- | ------------------------------------------------- | ------------------------ |
+| `operation` | [`SetbackOperation`](/api/types#setbackoperation) | `'setback'` or `'split'` |
+
+**Throws:** [`LibreDrawError`](/api/types#libredrawerror) if this instance has been destroyed, or if `operation` is neither value (the current one stays).
+
+**Example:**
+
+```ts
+draw.setSetbackOperation('split');
+draw.setMode('setback'); // Enter splits at the previewed line
+```
+
+---
+
+### `getSetbackOperation()`
+
+Get what the setback mode does at the line it previews.
+
+**Returns:** [`SetbackOperation`](/api/types#setbackoperation) — `'setback'` until changed by `setSetbackOperation()` or the toolbar's setback popup.
 
 **Throws:** [`LibreDrawError`](/api/types#libredrawerror) if this instance has been destroyed.
 
@@ -286,7 +357,7 @@ Get the setback mode's distance.
 
 Get the edge the person picked in the setback mode.
 
-In `'setback'` mode the person clicks a polygon, then an edge, and the mode previews the offset. This returns that edge so your UI can apply it with [`setback(id, edge, distanceMeters)`](#setback-id-edge-distancemeters), as the toolbar's execute button does.
+In `'setback'` mode the person clicks a polygon, then an edge, and the mode previews the offset. This returns that edge so your UI can apply it with [`setback(id, edge, amount)`](#setback-id-edge-amount), as the toolbar's execute button does.
 
 **Returns:** [`EdgeRef`](/api/types#edgeref) `| undefined` — The picked edge of the selected polygon (outer ring), or `undefined` when no edge is picked: outside setback mode, before the person picks one, and after the setback runs or is cancelled.
 
@@ -619,18 +690,20 @@ draw.undo(); // back to 90°
 
 ### `split(id, line)`
 
-Split a Polygon or LineString along the line through two points.
+Split a Polygon or LineString along the line through two points, or a Polygon along a line parallel to one of its edges.
 
 Same computation as the [`split` mode](/guide/modes#split): a Polygon is cut where the extended line crosses its outer ring exactly twice, a LineString at its first crossing. The two parts get fresh ids and a copy of the original's properties. Recorded as **one undoable step** and reported with a [`split`](/api/events#split) event (`origin: 'api'`); a geometric failure also emits [`splitfailed`](/api/events#splitfailed), as the mode does. If the original is selected, the selection is dropped.
 
+With an edge, the line is the one [`setback()`](#setback-id-edge-amount) uses, and `created` holds the part along the edge first, then the rest. This form is for Polygons only. The conditions are those of [`setback()`](#setback-id-edge-amount); a line that does not divide the polygon in two is `'invalid-intersection-count'`.
+
 **Parameters:**
 
-| Name   | Type                                              | Description                                          |
-| ------ | ------------------------------------------------- | ---------------------------------------------------- |
-| `id`   | `string`                                          | The feature to split                                 |
-| `line` | `[`[`Position`](/api/types#position)`, Position]` | Two positions `[start, end]` defining the split line |
+| Name   | Type                                                                                     | Description                                                                                                                                                            |
+| ------ | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`   | `string`                                                                                 | The feature to split                                                                                                                                                   |
+| `line` | `[`[`Position`](/api/types#position)`, Position]` or [`EdgeSplit`](/api/types#edgesplit) | Two positions `[start, end]` defining the split line, or an edge with the distance inward from it in meters or the area between the edge and the line in square meters |
 
-**Returns:** [`OperationResult`](/api/types#operationresult) — `{ ok: true, created: [a, b], deleted: [original] }`, or `{ ok: false, reason }` with `'not-found'`, `'not-splittable'` (a Point), or a [`SplitFailReason`](/api/events#payload-splitfailedevent) (a part that fails validation is `'invalid-result'`; see [`SplitOperationFailReason`](/api/types#splitoperationfailreason)). On failure the committed features stay as they were; a drag in progress is still cancelled (see [Calls during a drag](/guide/programmatic-api#calls-during-a-drag)).
+**Returns:** [`OperationResult`](/api/types#operationresult) — `{ ok: true, created: [a, b], deleted: [original] }`, or `{ ok: false, reason }` with `'not-found'`, `'not-splittable'` (a Point), with an edge `'not-polygon'`, `'invalid-edge'`, `'invalid-distance'`, `'invalid-area'` or `'invalid-amount'`, or a [`SplitFailReason`](/api/events#payload-splitfailedevent) (a part that fails validation is `'invalid-result'`; see [`SplitOperationFailReason`](/api/types#splitoperationfailreason)). On failure the committed features stay as they were; a drag in progress is still cancelled (see [Calls during a drag](/guide/programmatic-api#calls-during-a-drag)).
 
 **Throws:** [`LibreDrawError`](/api/types#libredrawerror) if this instance has been destroyed.
 
@@ -646,27 +719,37 @@ if (result.ok) {
 } else {
   console.warn(result.reason); // e.g. 'invalid-intersection-count'
 }
+
+// 10 m inward from edge 2; created[0] is the part along the edge
+draw.split('def-456', { edge: { index: 2 }, distance: 10 });
+
+// The part along edge 2 gets 200 m²
+draw.split('ghi-789', { edge: { index: 2 }, area: 200 });
 ```
 
 ---
 
-### `setback(id, edge, distanceMeters)`
+### `setback(id, edge, amount)`
 
-Move one edge of a Polygon inward by a distance in meters.
+Move one edge of a Polygon inward, by a distance in meters or by the area to cut off.
 
-Same computation as the [`setback` mode](/guide/modes#setback): the ring is split along the offset line and the band on the edge's side is discarded. The result gets a fresh id and a copy of the original's properties. Recorded as **one undoable step** and reported with a [`setback`](/api/events#setback) event (`origin: 'api'`); a geometric failure also emits [`setbackfailed`](/api/events#setbackfailed), as the mode does. Works without the toolbar: the distance is a parameter, not the input field's value.
+Same computation as the [`setback` mode](/guide/modes#setback): the ring is split along the offset line and the band on the edge's side is discarded. The result gets a fresh id and a copy of the original's properties. Recorded as **one undoable step** and reported with a [`setback`](/api/events#setback) event (`origin: 'api'`); a geometric failure also emits [`setbackfailed`](/api/events#setbackfailed), as the mode does. Works without the toolbar: the amount is a parameter, not the input field's value.
 
 The distance is measured on the ground at a right angle to the edge, on the GRS80 ellipsoid (the same as WGS84 for this purpose).
 
+With `{ area }`, the edge moves inward until the band it leaves has that area, measured as [`getArea()`](#getarea-id) does: with the [`measureArea`](/api/types#libredrawoptions) option, if given (a function is called repeatedly to find the line). The event then carries both the area and the distance it came to. An area that no line can cut off, such as the whole polygon, is `'invalid-result'`. The line crosses the whole polygon, so a shape it would cut into more than two parts fails too.
+
+With a distance, the line reaches past each end of the edge by the edge's own length only, and must cross both sides of the polygon within that reach. Where the polygon has widened a lot or leans far to one side, the distance is `'invalid-result'` even if the same line given by area succeeds; so passing the `distance` of an event back can fail.
+
 **Parameters:**
 
-| Name             | Type                            | Description                                                                                                     |
-| ---------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `id`             | `string`                        | The Polygon to set back                                                                                         |
-| `edge`           | [`EdgeRef`](/api/types#edgeref) | The edge to move (`{ index }`, counted like `SetbackEvent.edgeIndex`). Only the outer ring is supported for now |
-| `distanceMeters` | `number`                        | Offset distance in meters, greater than zero                                                                    |
+| Name     | Type                            | Description                                                                                                     |
+| -------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `id`     | `string`                        | The Polygon to set back                                                                                         |
+| `edge`   | [`EdgeRef`](/api/types#edgeref) | The edge to move (`{ index }`, counted like `SetbackEvent.edgeIndex`). Only the outer ring is supported for now |
+| `amount` | `number \| { area: number }`    | Offset distance in meters, or the area to cut off in square meters; greater than zero                           |
 
-**Returns:** [`OperationResult`](/api/types#operationresult) — `{ ok: true, created: [result], deleted: [original] }`, or `{ ok: false, reason }` with `'not-found'`, `'not-polygon'`, `'invalid-edge'`, `'invalid-distance'`, `'has-holes'`, or `'invalid-result'` (see [`SetbackOperationFailReason`](/api/types#setbackoperationfailreason)). On failure the committed features stay as they were; a drag in progress is still cancelled (see [Calls during a drag](/guide/programmatic-api#calls-during-a-drag)).
+**Returns:** [`OperationResult`](/api/types#operationresult) — `{ ok: true, created: [result], deleted: [original] }`, or `{ ok: false, reason }` with `'not-found'`, `'not-polygon'`, `'invalid-edge'`, `'invalid-distance'`, `'invalid-area'`, `'invalid-amount'`, `'has-holes'`, or `'invalid-result'` (see [`SetbackOperationFailReason`](/api/types#setbackoperationfailreason)). On failure the committed features stay as they were; a drag in progress is still cancelled (see [Calls during a drag](/guide/programmatic-api#calls-during-a-drag)).
 
 **Throws:** [`LibreDrawError`](/api/types#libredrawerror) if this instance has been destroyed.
 
@@ -674,6 +757,7 @@ The distance is measured on the ground at a right angle to the edge, on the GRS8
 
 ```ts
 draw.setback('abc-123', { index: 2 }, 10); // edge 2, 10 m inward
+draw.setback('def-456', { index: 2 }, { area: 200 }); // cuts off 200 m² along edge 2
 draw.undo();
 ```
 

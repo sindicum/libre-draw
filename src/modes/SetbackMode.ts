@@ -4,8 +4,10 @@ import type { Mode } from './Mode';
 import type { ModeContext } from '../core/ModeContext';
 import type { LibreDrawFeature, PolygonGeometry, Position } from '../types/features';
 import type { NormalizedInputEvent } from '../types/input';
-import type { EdgeRef } from '../types/operations';
+import type { EdgeRef, SetbackOperation } from '../types/operations';
+import { computeEdgeBand } from '../operations/edgeBand';
 import { setback } from '../operations/setback';
+import { split } from '../operations/split';
 import { getVertices } from '../utils/geometry';
 import { computeEdgeOffsetLine, findNearestEdge } from '../utils/setback';
 
@@ -25,6 +27,10 @@ export class SetbackMode implements Mode {
   private isActive = false;
   private state: SetbackState = 'idle';
   private selectedEdgeIndex = -1;
+  /** Which operation runs at the previewed line; kept across activations. */
+  operation: SetbackOperation = 'setback';
+  /** The area to cut in square meters; `undefined` while the distance applies. */
+  area: number | undefined;
 
   constructor(context: ModeContext) {
     this.context = context;
@@ -134,15 +140,35 @@ export class SetbackMode implements Mode {
    * Called by UI when setback distance changes.
    */
   onDistanceChange(distance: number): void {
+    this.area = undefined;
     if (!this.isActive || this.state !== 'previewing') return;
     this.updateOffsetPreview(distance);
   }
 
   /**
-   * Run the setback with the given distance.
+   * Called by UI when the area changes. It replaces the distance until the
+   * distance changes again.
+   */
+  onAreaChange(area: number): void {
+    this.area = area;
+    if (!this.isActive || this.state !== 'previewing') return;
+    this.updateOffsetPreview();
+  }
+
+  /**
+   * Run the chosen operation with the given distance.
    */
   executeFromUi(distance: number): void {
+    this.area = undefined;
     this.executeSetback(distance);
+  }
+
+  /**
+   * Run the chosen operation with the given area.
+   */
+  executeAreaFromUi(area: number): void {
+    this.area = area;
+    this.executeSetback();
   }
 
   /** Select the target polygon at the pointer location and enter edge-selection state. */
@@ -222,12 +248,25 @@ export class SetbackMode implements Mode {
     }
   }
 
-  /** Render the offset preview line using current or overridden setback distance. */
+  /**
+   * Render the offset preview line using the area, or the current or
+   * overridden setback distance. No line is shown for an area that cannot
+   * be cut.
+   */
   private updateOffsetPreview(distanceOverride?: number): void {
     const feature = this.getSelectedFeature();
     if (!feature || this.selectedEdgeIndex < 0) return;
 
-    const distance = distanceOverride ?? this.getSetbackDistance();
+    let distance = distanceOverride ?? this.getSetbackDistance();
+    if (this.area !== undefined) {
+      const edge = { index: this.selectedEdgeIndex };
+      const divided = computeEdgeBand(this.context, feature.id, edge, { area: this.area });
+      if (divided.type !== 'success') {
+        this.context.render.clearPreview();
+        return;
+      }
+      distance = divided.distance;
+    }
     if (distance <= 0) return;
 
     try {
@@ -243,7 +282,7 @@ export class SetbackMode implements Mode {
   }
 
   /**
-   * Commit the setback through the `setback` operation. On failure the
+   * Run the chosen operation at the previewed line. On failure the
    * polygon stays selected and the mode goes back to picking an edge.
    */
   private executeSetback(distanceOverride?: number): void {
@@ -255,10 +294,15 @@ export class SetbackMode implements Mode {
       return;
     }
 
+    const area = this.area;
     const distance = distanceOverride ?? this.getSetbackDistance();
-    if (distance <= 0) return;
+    if (area === undefined && distance <= 0) return;
 
-    const result = setback(this.context, feature.id, { index: this.selectedEdgeIndex }, distance);
+    const edge = { index: this.selectedEdgeIndex };
+    const result =
+      this.operation === 'split'
+        ? split(this.context, feature.id, area === undefined ? { edge, distance } : { edge, area })
+        : setback(this.context, feature.id, edge, area === undefined ? distance : { area });
     if (!result.ok) {
       this.state = 'selecting-edge';
       this.selectedEdgeIndex = -1;

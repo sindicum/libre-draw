@@ -22,7 +22,7 @@ A point, line, and polygon drawing and editing library for [MapLibre GL JS](http
 - **Cut** — Remove an area from a polygon by drawing its outline: a hole, a notch, or separate pieces
 - **Reshape** — Redraw part of a polygon's boundary with a line that crosses it twice, adding or removing area
 - **Union** — Merge two or more touching or overlapping polygons into one: click them to select, then press Enter or the execute button
-- **Setback edge** — Offset a selected edge inward and remove the setback band
+- **Setback edge** — Offset a selected edge inward and remove the setback band, or split the polygon there
 - **Rotate** — Turn a polygon or line by dragging it or by entering a relative angle
 - **Snap** — Vertices snap to nearby existing vertices and edges during drawing and editing
 - **Undo / Redo** — Full history support for all operations
@@ -81,71 +81,75 @@ new LibreDraw(map: maplibregl.Map, options?: LibreDrawOptions)
 
 ### Methods
 
-| Method                              | Description                                                                                                                                                                                                   |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `setMode(mode)`                     | Set active mode: `'idle'`, `'draw-point'`, `'draw-line'`, `'draw-polygon'`, `'draw-rectangle'`, `'draw-angled-rectangle'`, `'select'`, `'split'`, `'union'`, `'setback'`, `'rotate'`, `'cut'`, or `'reshape'` |
-| `getMode()`                         | Get the current mode                                                                                                                                                                                          |
-| `setInputMethod(method)`            | How the drawing modes take a point: `'tap'` (click / tap the map) or `'reticle'` (center crosshair and an "Add point" button)                                                                                 |
-| `getInputMethod()`                  | Get the current input method                                                                                                                                                                                  |
-| `setTopologicalEditing(enabled)`    | Edit shared polygon vertices together in select mode (on / off)                                                                                                                                               |
-| `getTopologicalEditing()`           | Whether shared polygon vertices are edited together                                                                                                                                                           |
-| `finishDrawing()`                   | Finish the in-progress line or polygon                                                                                                                                                                        |
-| `cancelDrawing()`                   | Discard the in-progress draft                                                                                                                                                                                 |
-| `undoLastVertex()`                  | Take back the last placed point of the draft                                                                                                                                                                  |
-| `getDraftVertexCount()`             | Get the number of points in the current draft                                                                                                                                                                 |
-| `getFeatures()`                     | Get all features as an array                                                                                                                                                                                  |
-| `toGeoJSON()`                       | Export all features as a GeoJSON FeatureCollection                                                                                                                                                            |
-| `getFeatureById(id)`                | Get a single feature by ID                                                                                                                                                                                    |
-| `getArea(id)`                       | Get a polygon's area in square meters (holes subtracted); `undefined` for an unknown id, a line, or a point                                                                                                   |
-| `setFeatures(geojson)`              | Replace all features with a GeoJSON FeatureCollection (all or nothing, returns `{ ok, ... }`)                                                                                                                 |
-| `addFeatures(features)`             | Add an array of GeoJSON Feature objects (undoable as one step). Returns one `{ valid, id, reason?, message? }` per feature; invalid entries are reported there, never thrown                                  |
-| `validateFeature(feature)`          | Check an object against the same rules as `addFeatures` without adding it and without throwing                                                                                                                |
-| `deleteFeature(id)`                 | Delete a feature by ID (undoable)                                                                                                                                                                             |
-| `updateFeature(id, patch)`          | Replace a feature's geometry and/or properties (undoable, returns `{ ok, ... }`)                                                                                                                              |
-| `rotate(id, angleDeg)`              | Rotate a polygon or line around its centroid (undoable, returns `{ ok, ... }`)                                                                                                                                |
-| `split(id, line)`                   | Split a polygon or line along the line through two points (undoable, returns `{ ok, ... }`)                                                                                                                   |
-| `setback(id, edge, distanceMeters)` | Move one edge of a polygon inward by a distance in meters (undoable, returns `{ ok, ... }`)                                                                                                                   |
-| `union(ids)`                        | Merge two or more polygons into one (undoable, returns `{ ok, ... }`)                                                                                                                                         |
-| `cut(id, cutter)`                   | Cut the area of a ring out of a polygon (undoable, returns `{ ok, ... }`)                                                                                                                                     |
-| `reshape(id, line)`                 | Replace part of a polygon's outer ring with a line (undoable, returns `{ ok, ... }`)                                                                                                                          |
-| `selectFeature(id)`                 | Programmatically select a feature (returns `false` for an unknown id)                                                                                                                                         |
-| `selectFeatures(ids)`               | Select several features at once (returns `false` for an empty list or any unknown id)                                                                                                                         |
-| `clearSelection()`                  | Clear the current selection                                                                                                                                                                                   |
-| `getSelectedFeatureIds()`           | Get IDs of selected features                                                                                                                                                                                  |
-| `undo()`                            | Undo the last action                                                                                                                                                                                          |
-| `redo()`                            | Redo the last undone action                                                                                                                                                                                   |
-| `canUndo()` / `canRedo()`           | Whether there is something to undo / redo (also carried by the `historychange` event)                                                                                                                         |
-| `setSetbackDistance(meters)`        | Set the distance the setback mode previews and applies (the value behind the toolbar's field; works with `toolbar: false`)                                                                                    |
-| `getSetbackDistance()`              | Get that distance                                                                                                                                                                                             |
-| `getSetbackEdge()`                  | Get the edge picked in the setback mode (`undefined` until one is picked), to pass to `setback()`                                                                                                             |
-| `setLayers(layers)`                 | Replace the MapLibre layers LibreDraw draws with (see `DEFAULT_LAYERS` and `SOURCE_IDS`)                                                                                                                      |
-| `on(event, callback)`               | Register an event listener                                                                                                                                                                                    |
-| `off(event, callback)`              | Remove an event listener                                                                                                                                                                                      |
-| `destroy()`                         | Clean up all resources                                                                                                                                                                                        |
+| Method                           | Description                                                                                                                                                                                                   |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setMode(mode)`                  | Set active mode: `'idle'`, `'draw-point'`, `'draw-line'`, `'draw-polygon'`, `'draw-rectangle'`, `'draw-angled-rectangle'`, `'select'`, `'split'`, `'union'`, `'setback'`, `'rotate'`, `'cut'`, or `'reshape'` |
+| `getMode()`                      | Get the current mode                                                                                                                                                                                          |
+| `setInputMethod(method)`         | How the drawing modes take a point: `'tap'` (click / tap the map) or `'reticle'` (center crosshair and an "Add point" button)                                                                                 |
+| `getInputMethod()`               | Get the current input method                                                                                                                                                                                  |
+| `setTopologicalEditing(enabled)` | Edit shared polygon vertices together in select mode (on / off)                                                                                                                                               |
+| `getTopologicalEditing()`        | Whether shared polygon vertices are edited together                                                                                                                                                           |
+| `finishDrawing()`                | Finish the in-progress line or polygon                                                                                                                                                                        |
+| `cancelDrawing()`                | Discard the in-progress draft                                                                                                                                                                                 |
+| `undoLastVertex()`               | Take back the last placed point of the draft                                                                                                                                                                  |
+| `getDraftVertexCount()`          | Get the number of points in the current draft                                                                                                                                                                 |
+| `getFeatures()`                  | Get all features as an array                                                                                                                                                                                  |
+| `toGeoJSON()`                    | Export all features as a GeoJSON FeatureCollection                                                                                                                                                            |
+| `getFeatureById(id)`             | Get a single feature by ID                                                                                                                                                                                    |
+| `getArea(id)`                    | Get a polygon's area in square meters (holes subtracted); `undefined` for an unknown id, a line, or a point                                                                                                   |
+| `setFeatures(geojson)`           | Replace all features with a GeoJSON FeatureCollection (all or nothing, returns `{ ok, ... }`)                                                                                                                 |
+| `addFeatures(features)`          | Add an array of GeoJSON Feature objects (undoable as one step). Returns one `{ valid, id, reason?, message? }` per feature; invalid entries are reported there, never thrown                                  |
+| `validateFeature(feature)`       | Check an object against the same rules as `addFeatures` without adding it and without throwing                                                                                                                |
+| `deleteFeature(id)`              | Delete a feature by ID (undoable)                                                                                                                                                                             |
+| `updateFeature(id, patch)`       | Replace a feature's geometry and/or properties (undoable, returns `{ ok, ... }`)                                                                                                                              |
+| `rotate(id, angleDeg)`           | Rotate a polygon or line around its centroid (undoable, returns `{ ok, ... }`)                                                                                                                                |
+| `split(id, line)`                | Split a polygon or line along the line through two points, or a polygon along an edge by distance or area (`{ edge, distance }` / `{ edge, area }`) (undoable, returns `{ ok, ... }`)                         |
+| `setback(id, edge, amount)`      | Move one edge of a polygon inward by a distance in meters, or by the area to cut off with `{ area }` (undoable, returns `{ ok, ... }`)                                                                        |
+| `union(ids)`                     | Merge two or more polygons into one (undoable, returns `{ ok, ... }`)                                                                                                                                         |
+| `cut(id, cutter)`                | Cut the area of a ring out of a polygon (undoable, returns `{ ok, ... }`)                                                                                                                                     |
+| `reshape(id, line)`              | Replace part of a polygon's outer ring with a line (undoable, returns `{ ok, ... }`)                                                                                                                          |
+| `selectFeature(id)`              | Programmatically select a feature (returns `false` for an unknown id)                                                                                                                                         |
+| `selectFeatures(ids)`            | Select several features at once (returns `false` for an empty list or any unknown id)                                                                                                                         |
+| `clearSelection()`               | Clear the current selection                                                                                                                                                                                   |
+| `getSelectedFeatureIds()`        | Get IDs of selected features                                                                                                                                                                                  |
+| `undo()`                         | Undo the last action                                                                                                                                                                                          |
+| `redo()`                         | Redo the last undone action                                                                                                                                                                                   |
+| `canUndo()` / `canRedo()`        | Whether there is something to undo / redo (also carried by the `historychange` event)                                                                                                                         |
+| `setSetbackDistance(meters)`     | Set the distance the setback mode previews and applies (the value behind the toolbar's field; works with `toolbar: false`)                                                                                    |
+| `getSetbackDistance()`           | Get that distance                                                                                                                                                                                             |
+| `setSetbackArea(squareMeters)`   | Set an area in square meters for the setback mode to cut, in place of the distance                                                                                                                            |
+| `getSetbackArea()`               | Get that area (`undefined` while the distance applies)                                                                                                                                                        |
+| `setSetbackOperation(operation)` | Choose whether the setback mode cuts the band off (`'setback'`) or splits the polygon (`'split'`)                                                                                                             |
+| `getSetbackOperation()`          | Get that choice                                                                                                                                                                                               |
+| `getSetbackEdge()`               | Get the edge picked in the setback mode (`undefined` until one is picked), to pass to `setback()`                                                                                                             |
+| `setLayers(layers)`              | Replace the MapLibre layers LibreDraw draws with (see `DEFAULT_LAYERS` and `SOURCE_IDS`)                                                                                                                      |
+| `on(event, callback)`            | Register an event listener                                                                                                                                                                                    |
+| `off(event, callback)`           | Remove an event listener                                                                                                                                                                                      |
+| `destroy()`                      | Clean up all resources                                                                                                                                                                                        |
 
 ### Events
 
-| Event             | Payload                                               | Description                                                                |
-| ----------------- | ----------------------------------------------------- | -------------------------------------------------------------------------- |
-| `create`          | `{ feature }`                                         | A feature was created (point, line, or polygon)                            |
-| `update`          | `{ feature, oldFeature }`                             | A feature was updated                                                      |
-| `delete`          | `{ feature }`                                         | A feature was deleted                                                      |
-| `split`           | `{ originalFeature, features: [featureA, featureB] }` | A polygon or line was split into two                                       |
-| `splitfailed`     | `{ reason, featureId }`                               | Split operation failed                                                     |
-| `setback`         | `{ originalFeature, feature, edgeIndex, distance }`   | Setback operation succeeded                                                |
-| `setbackfailed`   | `{ reason, featureId }`                               | Setback operation failed                                                   |
-| `union`           | `{ originalFeatures: [...features], feature }`        | Two or more polygons were merged into one                                  |
-| `unionfailed`     | `{ reason, featureIds }`                              | Union operation failed                                                     |
-| `cut`             | `{ originalFeature, features: [...pieces] }`          | An area was cut out of a polygon                                           |
-| `cutfailed`       | `{ reason, featureId }`                               | Cut operation failed                                                       |
-| `reshape`         | `{ originalFeature, feature }`                        | Part of a polygon's boundary was redrawn                                   |
-| `reshapefailed`   | `{ reason, featureId }`                               | Reshape operation failed                                                   |
-| `rotate`          | `{ originalFeature, feature, angle }`                 | A polygon or line was rotated                                              |
-| `selectionchange` | `{ selectedIds }`                                     | Selection changed                                                          |
-| `modechange`      | `{ mode, previousMode }`                              | Active mode changed                                                        |
-| `draftchange`     | `{ vertexCount }`                                     | The in-progress draft gained or lost a point, or was finished or discarded |
-| `historychange`   | `{ canUndo, canRedo }`                                | The undo / redo stacks changed                                             |
-| `editrejected`    | `{ action, reason, featureId? }`                      | An edit on the map or a rotation was refused and nothing changed           |
+| Event             | Payload                                                    | Description                                                                |
+| ----------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `create`          | `{ feature }`                                              | A feature was created (point, line, or polygon)                            |
+| `update`          | `{ feature, oldFeature }`                                  | A feature was updated                                                      |
+| `delete`          | `{ feature }`                                              | A feature was deleted                                                      |
+| `split`           | `{ originalFeature, features: [featureA, featureB] }`      | A polygon or line was split into two                                       |
+| `splitfailed`     | `{ reason, featureId }`                                    | Split operation failed                                                     |
+| `setback`         | `{ originalFeature, feature, edgeIndex, distance, area? }` | Setback operation succeeded                                                |
+| `setbackfailed`   | `{ reason, featureId }`                                    | Setback operation failed                                                   |
+| `union`           | `{ originalFeatures: [...features], feature }`             | Two or more polygons were merged into one                                  |
+| `unionfailed`     | `{ reason, featureIds }`                                   | Union operation failed                                                     |
+| `cut`             | `{ originalFeature, features: [...pieces] }`               | An area was cut out of a polygon                                           |
+| `cutfailed`       | `{ reason, featureId }`                                    | Cut operation failed                                                       |
+| `reshape`         | `{ originalFeature, feature }`                             | Part of a polygon's boundary was redrawn                                   |
+| `reshapefailed`   | `{ reason, featureId }`                                    | Reshape operation failed                                                   |
+| `rotate`          | `{ originalFeature, feature, angle }`                      | A polygon or line was rotated                                              |
+| `selectionchange` | `{ selectedIds }`                                          | Selection changed                                                          |
+| `modechange`      | `{ mode, previousMode }`                                   | Active mode changed                                                        |
+| `draftchange`     | `{ vertexCount }`                                          | The in-progress draft gained or lost a point, or was finished or discarded |
+| `historychange`   | `{ canUndo, canRedo }`                                     | The undo / redo stacks changed                                             |
+| `editrejected`    | `{ action, reason, featureId? }`                           | An edit on the map or a rotation was refused and nothing changed           |
 
 Every payload also carries `origin: 'api' | 'user'`, so a listener can tell changes made through the API (its own `addFeatures()` / `deleteFeature()` / `undo()` …) from the user's pointer, toolbar, and keyboard input.
 

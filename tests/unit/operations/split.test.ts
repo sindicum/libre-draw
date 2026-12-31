@@ -1,9 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { setback } from '../../../src/operations/setback';
 import { split } from '../../../src/operations/split';
 import { SplitAction } from '../../../src/types/features';
 import type { LibreDrawFeature, Position } from '../../../src/types/features';
+import { createCoordinateRounder } from '../../../src/utils/precision';
 import { splitLine, splitPolygon } from '../../../src/utils/splitPolygon';
-import { createContext, makeLine, makePoint, makeSquare, ringArea } from './helpers';
+import {
+  createContext,
+  makeLine,
+  makePoint,
+  makeSquare,
+  makeSquareWithHole,
+  ringArea,
+} from './helpers';
 
 // The parts of a split are the original vertices plus points on its edges,
 // so real input cannot make them fail validation except by rounding at the
@@ -14,9 +23,9 @@ vi.mock('../../../src/validation/geojson', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../src/validation/geojson')>();
   return {
     ...actual,
-    tryValidateFeature: (feature: unknown) =>
+    tryValidateFeature: (...args: Parameters<typeof actual.tryValidateFeature>) =>
       validation.rejectWith === null
-        ? actual.tryValidateFeature(feature)
+        ? actual.tryValidateFeature(...args)
         : { valid: false, reason: validation.rejectWith },
   };
 });
@@ -171,5 +180,73 @@ describe('split', () => {
       ).toEqual({ ok: false, reason: 'same-points' });
       expect(emit).toHaveBeenCalledWith('splitfailed', { reason: 'same-points', featureId: 'sq' });
     });
+  });
+});
+
+describe('split at a distance from an edge', () => {
+  it('keeps both parts of the line setback() uses, the band along the edge first', () => {
+    for (const index of [0, 1, 2, 3]) {
+      const { context, features, push, emit } = createContext([makeSquare('sq')]);
+      const original = features.get('sq')!;
+
+      const result = split(context, 'sq', { edge: { index }, distance: 100_000 });
+
+      if (!result.ok) throw new Error(`expected success: ${result.reason}`);
+      const [band, rest] = result.created;
+      expect(result.deleted).toEqual([original]);
+      const outline = polygonRing(original);
+      expect(polygonRing(band)).toContainEqual(outline[index]);
+      expect(polygonRing(band)).toContainEqual(outline[index + 1]);
+      expect(band.properties).toEqual({ name: 'sq' });
+      expect(rest.properties).toEqual({ name: 'sq' });
+
+      const reference = setback(
+        createContext([makeSquare('sq')]).context,
+        'sq',
+        { index },
+        100_000
+      );
+      if (!reference.ok) throw new Error('expected success');
+      expect(rest.geometry).toEqual(reference.created[0].geometry);
+
+      expect(push).toHaveBeenCalledTimes(1);
+      expect(push.mock.calls[0][0]).toBeInstanceOf(SplitAction);
+      expect(emit.mock.calls).toEqual([
+        ['split', { originalFeature: original, features: [band, rest] }],
+      ]);
+    }
+  });
+
+  it.each<[string, LibreDrawFeature, number, number, string]>([
+    ['past the opposite side', makeSquare('t'), 0, 3_000_000, 'invalid-intersection-count'],
+    ['below the coordinate precision', makeSquare('t', 0, 0, 0.001), 0, 0.0001, 'invalid-result'],
+    ['a polygon with holes', makeSquareWithHole('t'), 0, 10, 'has-holes'],
+    ['an inner ring', makeSquare('t'), 1, 10, 'has-holes'],
+  ])('changes nothing and emits splitfailed for %s', (_, feature, ring, distance, reason) => {
+    const { context, features, push, emit } = createContext([feature]);
+    const rounding = { ...context, round: createCoordinateRounder(8) };
+
+    const result = split(rounding, 't', { edge: { ring, index: 0 }, distance });
+
+    expect(result).toEqual({ ok: false, reason });
+    expect(emit.mock.calls).toEqual([['splitfailed', { reason, featureId: 't' }]]);
+    expect([...features.keys()]).toEqual(['t']);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, LibreDrawFeature, number, number]>([
+    ['not-found', makeSquare('other'), 0, 10],
+    ['not-polygon', makeLine('t'), 0, 10],
+    ['not-polygon', makePoint('t'), 0, 10],
+    ['invalid-edge', makeSquare('t'), 4, 10],
+    ['invalid-edge', makeSquare('t'), 1.5, 10],
+    ['invalid-distance', makeSquare('t'), 0, 0],
+    ['invalid-distance', makeSquare('t'), 0, Number.NaN],
+  ])('returns %s without an event for an argument error', (reason, feature, index, distance) => {
+    const { context, push, emit } = createContext([feature]);
+
+    expect(split(context, 't', { edge: { index }, distance })).toEqual({ ok: false, reason });
+    expect(emit).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
   });
 });

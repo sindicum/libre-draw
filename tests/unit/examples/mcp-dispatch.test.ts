@@ -57,12 +57,18 @@ describe('dispatch', () => {
     ];
     expect(dispatch(draw, 'split', { id: 'a', line })).toBe(success);
     expect(draw.split).toHaveBeenCalledWith('a', line);
+    dispatch(draw, 'split', { id: 'a', edge: { index: 2 }, distanceMeters: 10 });
+    expect(draw.split).toHaveBeenLastCalledWith('a', { edge: { index: 2 }, distance: 10 });
 
     expect(dispatch(draw, 'setback', { id: 'a', edge: { index: 2 }, distanceMeters: 10 })).toEqual({
       ok: false,
       reason: 'invalid-distance',
     });
     expect(draw.setback).toHaveBeenCalledWith('a', { index: 2 }, 10);
+    dispatch(draw, 'setback', { id: 'a', edge: { index: 2 }, areaSquareMeters: 200 });
+    expect(draw.setback).toHaveBeenLastCalledWith('a', { index: 2 }, { area: 200 });
+    dispatch(draw, 'split', { id: 'a', edge: { index: 2 }, areaSquareMeters: 200 });
+    expect(draw.split).toHaveBeenLastCalledWith('a', { edge: { index: 2 }, area: 200 });
 
     dispatch(draw, 'rotate', { id: 'a', angleDeg: 90 });
     expect(draw.rotate).toHaveBeenCalledWith('a', 90);
@@ -109,6 +115,19 @@ describe('dispatch', () => {
       reason: 'not-found',
     });
   });
+
+  it.each([{}, { line: [], edge: { index: 0 }, distanceMeters: 10 }])(
+    'tells the agent which arguments split takes when given %o',
+    (args) => {
+      const draw = fakeDraw();
+      expect(dispatch(draw, 'split', { id: 'a', ...args })).toEqual({
+        ok: false,
+        reason: 'invalid-arguments',
+        message: 'Pass either line, or edge with distanceMeters or areaSquareMeters.',
+      });
+      expect(draw.split).not.toHaveBeenCalled();
+    }
+  );
 
   it('turns a thrown LibreDrawError (instance misuse) into dispatch-error with its message', () => {
     const draw = fakeDraw();

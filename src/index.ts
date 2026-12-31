@@ -55,6 +55,8 @@ export type {
   UpdateFeatureFailReason,
   RotateFailReason,
   EdgeRef,
+  EdgeSplit,
+  SetbackOperation,
   SplitOperationFailReason,
   SetbackOperationFailReason,
   UnionOperationFailReason,

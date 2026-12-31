@@ -1,3 +1,4 @@
+import type { SetbackOperation } from '../types/operations';
 import type { Map as MaplibreMap } from 'maplibre-gl';
 import type { ToolbarOptions, ToolbarControls, InputMethod } from '../types/options';
 import type { Messages } from '../types/messages';
@@ -65,6 +66,9 @@ export interface ToolbarCallbacks {
   onSetbackClick(): void;
   onSetbackExecute(distance: number): void;
   onSetbackDistanceChange(distance: number): void;
+  onSetbackAreaExecute(area: number): void;
+  onSetbackAreaChange(area: number): void;
+  onSetbackOperationChange(operation: SetbackOperation): void;
   onRotateClick(): void;
   onRotateExecute(angle: number): void;
   onRotateAngleChange(angle: number): void;
@@ -289,6 +293,23 @@ export class Toolbar {
   }
 
   /**
+   * Show a setback area set elsewhere (the public API) in the input field.
+   * No-op when the setback control is hidden.
+   * @param squareMeters - Area in square meters.
+   */
+  setSetbackArea(squareMeters: number): void {
+    this.setbackInput?.setArea(squareMeters);
+  }
+
+  /**
+   * Show a setback operation chosen elsewhere (the public API). No-op when
+   * the setback control is hidden.
+   */
+  setSetbackOperation(operation: SetbackOperation): void {
+    this.setbackInput?.setOperation(operation);
+  }
+
+  /**
    * Create all toolbar buttons based on the configured controls.
    */
   private createButtons(): void {
@@ -485,6 +506,9 @@ export class Toolbar {
       {
         onSubmit: (distance) => this.callbacks.onSetbackExecute(distance),
         onDistanceChange: (distance) => this.callbacks.onSetbackDistanceChange(distance),
+        onAreaSubmit: (area) => this.callbacks.onSetbackAreaExecute(area),
+        onAreaChange: (area) => this.callbacks.onSetbackAreaChange(area),
+        onOperationChange: (operation) => this.callbacks.onSetbackOperationChange(operation),
       },
       this.messages
     );
@@ -589,10 +613,14 @@ export class Toolbar {
   private positionPopups = (): void => {
     const scrollTop = this.buttonList.scrollTop;
     const height = this.container.clientHeight;
+    const atBottom = this.options.position?.startsWith('bottom') ?? false;
     for (const { row, popup } of this.popupAnchors) {
       if (popup.style.display === 'none') continue;
       const top = row.offsetTop - scrollTop;
-      const maxTop = Math.max(0, height - popup.offsetHeight);
+      // A popup taller than the toolbar grows toward the map: up from the
+      // bottom corners, down from the top ones.
+      const slack = height - popup.offsetHeight;
+      const maxTop = atBottom ? slack : Math.max(0, slack);
       popup.style.top = `${Math.min(Math.max(top, 0), maxTop)}px`;
     }
   };

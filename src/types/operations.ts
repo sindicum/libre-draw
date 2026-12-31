@@ -141,7 +141,8 @@ export type RotateFailReason =
  * `i` runs from vertex `i` to vertex `i + 1`, and the last edge returns to
  * vertex `0`. This is the same numbering as `SetbackEvent.edgeIndex`.
  * `ring` selects the ring (`0` is the outer ring, the default). Setback
- * does not support polygons with holes, so any other value is rejected
+ * and split
+ * do not support polygons with holes, so any other value is rejected
  * with `has-holes`.
  */
 export interface EdgeRef {
@@ -152,14 +153,45 @@ export interface EdgeRef {
 }
 
 /**
+ * Where {@link LibreDraw.split} divides a Polygon: along the line parallel to
+ * an edge, inward from it by a distance in meters, or by the area in square
+ * meters between them. {@link LibreDraw.setback} uses the same line.
+ */
+export type EdgeSplit =
+  | { edge: EdgeRef; distance: number; area?: undefined }
+  | { edge: EdgeRef; area: number; distance?: undefined };
+
+/**
+ * What the setback mode does at the line it previews: `'setback'` discards
+ * the band along the edge, `'split'` keeps both parts.
+ */
+export type SetbackOperation = 'setback' | 'split';
+
+/**
  * Failure codes of {@link LibreDraw.split}. Geometric failures reuse the
  * `SplitFailReason` codes of the `splitfailed` event and emit that event;
  * the argument errors below emit nothing.
  *
  * - `not-found`: no feature has that id
  * - `not-splittable`: the feature is a Point
+ *
+ * With an {@link EdgeSplit}, `not-splittable` is replaced by:
+ *
+ * - `not-polygon`: the feature is not a Polygon
+ * - `invalid-edge`: `edge.index` is not an integer in `[0, vertexCount)`
+ * - `invalid-distance`: the distance is not a finite positive number
+ * - `invalid-area`: the area is not a finite positive number
+ * - `invalid-amount`: both or neither of `distance` and `area` are given
  */
-export type SplitOperationFailReason = 'not-found' | 'not-splittable' | SplitFailReason;
+export type SplitOperationFailReason =
+  | 'not-found'
+  | 'not-splittable'
+  | 'not-polygon'
+  | 'invalid-edge'
+  | 'invalid-distance'
+  | 'invalid-area'
+  | 'invalid-amount'
+  | SplitFailReason;
 
 /**
  * Failure codes of {@link LibreDraw.setback}. Geometric failures reuse the
@@ -170,9 +202,17 @@ export type SplitOperationFailReason = 'not-found' | 'not-splittable' | SplitFai
  * - `not-polygon`: the feature is not a Polygon
  * - `invalid-edge`: `edge.index` is not an integer in `[0, vertexCount)`
  * - `invalid-distance`: the distance is not a finite positive number
+ * - `invalid-area`: the area is not a finite positive number
+ * - `invalid-amount`: the object has no `area`
  */
 export type SetbackOperationFailReason =
-  'not-found' | 'not-polygon' | 'invalid-edge' | 'invalid-distance' | SetbackFailReason;
+  | 'not-found'
+  | 'not-polygon'
+  | 'invalid-edge'
+  | 'invalid-distance'
+  | 'invalid-area'
+  | 'invalid-amount'
+  | SetbackFailReason;
 
 /**
  * Failure codes of {@link LibreDraw.union}. Geometric failures reuse the

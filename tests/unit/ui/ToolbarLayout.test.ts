@@ -279,6 +279,25 @@ describe('Toolbar layout', () => {
     expect(columns(list)[1].style.display).toBe('none');
   });
 
+  it.each([
+    ['bottom-left', '-52px'],
+    ['bottom-right', '-52px'],
+    ['top-left', '0px'],
+  ] as const)('grows a popup taller than the toolbar toward the map (%s)', (position, top) => {
+    const env = createMap(600);
+    const toolbar = new Toolbar(env.map, callbacks, { position });
+    const root = env.map.getContainer();
+    const frame = root.querySelector<HTMLDivElement>('.libre-draw-toolbar')!;
+    const popup = root.querySelector<HTMLDivElement>('.libre-draw-setback-input')!;
+    stub(frame, 'clientHeight', 52);
+    stub(popup, 'offsetHeight', 104);
+
+    toolbar.setActiveMode('setback');
+
+    expect(popup.style.top).toBe(top);
+    toolbar.destroy();
+  });
+
   it('aligns a popup with its row, minus the scroll, kept inside the frame', () => {
     const { frame, list, toolbar } = createToolbar();
     stub(rowOf(list, 'setback'), 'offsetTop', 300);
